@@ -22,6 +22,8 @@ The **Member sign-in** link opens the Better Auth email-code flow. The authentic
 
 Run `pnpm check` for graph tests, type checking and the production build. Install Chromium using `pnpm exec playwright install chromium`, then run `pnpm test:e2e` for desktop and mobile exploration tests. GitHub Actions runs the same checks.
 
+Run `./scripts/map-snapshots.sh` with Docker to check the six map images in the same pinned Linux Chromium environment as CI. After an intentional visual change, run `./scripts/map-snapshots.sh --update-snapshots=all` and review the three desktop and three mobile images under `tests/map-visual.spec.ts-snapshots/`. Include their updates in the same pull request. CI attaches expected, actual, and difference images when a comparison fails.
+
 Import your fork into Vercel as a Vite project. Set `CONVEX_DEPLOY_KEY` for the matching Convex environment. Set `VITE_CONVEX_SITE_URL` to that deployment’s HTTP actions origin. Configure the backend settings above for the deployed frontend origin. The repository build command deploys Convex and injects `VITE_CONVEX_URL` into the Vite build. Configure preview environments with their own matching backend URLs, secrets, and trusted frontend origin. See the [Convex hosting guide](https://docs.convex.dev/production/hosting/vercel).
 
 [Contributing](CONTRIBUTING.md) · [Domain glossary](GLOSSARY.md) · [Auth decision](docs/adr/0001-authentication.md) · [MIT license](LICENSE)

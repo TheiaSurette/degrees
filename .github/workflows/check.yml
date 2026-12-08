@@ -20,9 +20,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: ./scripts/map-snapshots.sh --update-snapshots=all
-      - if: always()
+      - run: ./scripts/map-snapshots.sh
+      - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: map-baselines
-          path: tests/map-visual.spec.ts-snapshots/
+          name: map-visual-diffs
+          path: |
+            test-results/**/*-expected.png
+            test-results/**/*-actual.png
+            test-results/**/*-diff.png
