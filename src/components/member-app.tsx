@@ -1,0 +1,126 @@
+import { useState } from "react";
+import { ConvexReactClient, useConvexAuth, useQuery } from "convex/react";
+import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
+import { authClient } from "@/lib/auth-client";
+import { api } from "../../convex/_generated/api";
+import { Explorer } from "./explorer";
+import { Button } from "./ui/button";
+const url = import.meta.env.VITE_CONVEX_URL;
+const client = url ? new ConvexReactClient(url) : null;
+function MemberGraph() {
+  const graph = useQuery(api.graph.snapshot);
+  if (graph === undefined) return <main>Loading graph…</main>;
+  return graph ? (
+    <Explorer graph={graph} />
+  ) : (
+    <main>
+      <h1>Invitation required</h1>
+      <p>
+        Your email is verified. Access requires a member profile in this
+        community.
+      </p>
+    </main>
+  );
+}
+function Session() {
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  const [email, setEmail] = useState(""),
+    [otp, setOtp] = useState(""),
+    [sent, setSent] = useState(false),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  if (isLoading) return <main>Checking session…</main>;
+  if (isAuthenticated)
+    return (
+      <>
+        <MemberGraph />
+        <div className="session-action">
+          <Button variant="outline" onClick={() => void authClient.signOut()}>
+            Sign out
+          </Button>
+        </div>
+      </>
+    );
+  return (
+    <main>
+      <h1>Member sign-in</h1>
+      <form
+        className="login"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setError("");
+          setBusy(true);
+          try {
+            const result = sent
+              ? await authClient.signIn.emailOtp({ email, otp })
+              : await authClient.emailOtp.sendVerificationOtp({
+                  email,
+                  type: "sign-in",
+                });
+            if (result.error)
+              throw new Error(result.error.message ?? "Sign-in failed.");
+            setSent(true);
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "Unable to sign in.");
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <label>
+          Email address
+          <input
+            required
+            type="email"
+            autoComplete="email"
+            readOnly={sent}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </label>
+        {sent && (
+          <label>
+            Email code
+            <input
+              required
+              autoComplete="one-time-code"
+              inputMode="numeric"
+              value={otp}
+              onChange={(e) => setOtp(e.target.value)}
+            />
+          </label>
+        )}
+        <Button disabled={busy}>{sent ? "Verify code" : "Send code"}</Button>
+        {sent && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setSent(false);
+              setOtp("");
+            }}
+          >
+            Change email or resend
+          </Button>
+        )}
+        {error && <p role="alert">{error}</p>}
+      </form>
+    </main>
+  );
+}
+export default function MemberApp() {
+  return client && import.meta.env.VITE_CONVEX_SITE_URL ? (
+    <ConvexBetterAuthProvider client={client} authClient={authClient}>
+      <Session />
+    </ConvexBetterAuthProvider>
+  ) : (
+    <main>
+      <h1>Member access</h1>
+      <p>
+        The community owner needs to configure the Convex deployment for member
+        sign-in.
+      </p>
+      <a href="/">Explore the fictional demo</a>
+    </main>
+  );
+}

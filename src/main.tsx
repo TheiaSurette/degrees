@@ -1,0 +1,36 @@
+import { lazy, Suspense } from "react";
+import { createRoot } from "react-dom/client";
+import { Network } from "lucide-react";
+import { Explorer } from "./components/explorer";
+import { demo } from "./lib/demo";
+import { community } from "./community";
+import "@fontsource-variable/manrope/wght.css";
+import "@fontsource-variable/dm-sans/wght.css";
+import "./style.css";
+const member = new URLSearchParams(location.search).has("members");
+const MemberApp = lazy(() => import("./components/member-app"));
+document.documentElement.style.setProperty("--brand", community.accent);
+document.title = community.name + " · Network explorer";
+createRoot(document.getElementById("root")!).render(
+  <>
+    <nav>
+      <div className="wordmark">
+        <Network />
+        {community.name}
+      </div>
+      <div className="nav-links">
+        <span>{member ? "Members" : "Fictional demo"}</span>
+        <a href={member ? "/" : "/?members"}>
+          {member ? "Explore demo" : "Member sign-in"}
+        </a>
+      </div>
+    </nav>
+    {member ? (
+      <Suspense fallback={<main>Loading…</main>}>
+        <MemberApp />
+      </Suspense>
+    ) : (
+      <Explorer graph={demo} />
+    )}
+  </>,
+);

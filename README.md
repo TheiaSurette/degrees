@@ -1,0 +1,27 @@
+# Degrees
+
+An MIT-licensed relationship map for communities. Each fork owns one graph. The public demo ships with seven fictional people and two equally short routes from Maya to Sam.
+
+## Run the demo
+
+Use Node 22.12+ and pnpm 10.12.1. Run `pnpm install --frozen-lockfile` and `pnpm dev`, then open the URL Vite prints. Search for Sam, choose **Show path from Maya**, and switch between routes. **Center map here** explores Sam’s neighborhood.
+
+## Make it yours
+
+1. Fork the repository and clone your fork. Change the community name, map title, and accent in `src/community.ts`.
+2. Edit the fictional people and relationships in `src/lib/demo.ts`. The public demo at `/` is bundled into the browser. Keep real people and relationships out of this fixture.
+3. Extend `src/lib/graph.ts` for graph behavior, `src/components/` for UI, and `convex/schema.ts` for stored data. Add shadcn/ui components with `pnpm dlx shadcn@latest add <component>`.
+
+## Connected development
+
+Run `pnpm dev:backend` to select your own Convex development project or `CONVEX_AGENT_MODE=anonymous pnpm dev:backend` for a local backend. Use the frontend URLs shown in `.env.example`. On the Convex deployment configure `SITE_URL` to the frontend origin, a random `BETTER_AUTH_SECRET`, and `RESEND_API_KEY` and `EMAIL_FROM` for a verified sender. Keep all secrets on the backend.
+
+The **Member sign-in** link opens the Better Auth email-code flow. The authenticated graph query requires a profile bound to the verified identity. An account without a profile sees an invitation-required screen. The scaffold includes schema for invitations, proposals, and accepted relationships. First-member bootstrap, invite redemption, and proposal/approval screens and mutations are follow-up work. See [product decisions](docs/product-decisions.md).
+
+## Verify and deploy
+
+Run `pnpm check` for graph tests, type checking and the production build. Install Chromium using `pnpm exec playwright install chromium`, then run `pnpm test:e2e` for desktop and mobile exploration tests. GitHub Actions runs the same checks.
+
+Import your fork into Vercel as a Vite project. Set `CONVEX_DEPLOY_KEY` for the matching Convex environment. Set `VITE_CONVEX_SITE_URL` to that deployment’s HTTP actions origin. Configure the backend settings above for the deployed frontend origin. The repository build command deploys Convex and injects `VITE_CONVEX_URL` into the Vite build. Configure preview environments with their own matching backend URLs, secrets, and trusted frontend origin. See the [Convex hosting guide](https://docs.convex.dev/production/hosting/vercel).
+
+[Contributing](CONTRIBUTING.md) · [Domain glossary](GLOSSARY.md) · [Auth decision](docs/adr/0001-authentication.md) · [MIT license](LICENSE)
