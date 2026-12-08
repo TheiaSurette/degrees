@@ -1,4 +1,5 @@
 // @vitest-environment edge-runtime
+/// <reference types="vite/client" />
 import { register } from "@convex-dev/better-auth/test";
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";

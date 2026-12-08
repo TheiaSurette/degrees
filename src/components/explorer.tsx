@@ -18,6 +18,11 @@ import {
   type Link,
 } from "@/lib/graph";
 import { community } from "@/community";
+function degreesOfSeparation(path: string[]) {
+  const degrees = path.length - 1;
+  return `${degrees} ${degrees === 1 ? "degree" : "degrees"} of separation`;
+}
+
 export function Explorer({ graph }: { graph: Graph }) {
   const { people, links, viewer } = graph;
   const [origin, setOrigin] = useState(viewer);
@@ -27,7 +32,7 @@ export function Explorer({ graph }: { graph: Graph }) {
     destination: string;
     links: Link[];
     route: ReturnType<typeof resolveShortestPath>;
-    announcement: string;
+    announcement: { text: string; inline: boolean };
   }>();
   const [alternativeFocused, setAlternativeFocused] = useState(false);
   const person = (id: string) => people.find((p) => p.id === id)!;
@@ -42,13 +47,26 @@ export function Explorer({ graph }: { graph: Graph }) {
     );
     let announcement = trace.announcement;
     if (!previous && route.path) {
-      announcement = "Connection restored. Showing a shortest path.";
+      announcement = {
+        text: "Connection restored. Showing a shortest path.",
+        inline: true,
+      };
     } else if (previous && !route.path) {
-      announcement =
-        "No connection yet. The previous path is no longer available.";
-    } else if (previous && route.path !== previous) {
-      const names = route.path?.map((id) => person(id).name).join(" → ");
-      announcement = `The graph changed. Showing a new shortest path. ${names}`;
+      announcement = {
+        text: "No connection yet. The previous path is no longer available.",
+        inline: true,
+      };
+    } else if (
+      previous &&
+      route.path &&
+      (previous.length !== route.path.length ||
+        route.path.some((id, index) => id !== previous[index]))
+    ) {
+      const names = route.path.map((id) => person(id).name).join(" → ");
+      announcement = {
+        text: `The graph changed. Showing a new shortest path. ${names}`,
+        inline: true,
+      };
     }
     currentTrace = { ...trace, links, route, announcement };
     setTrace(currentTrace);
@@ -63,11 +81,18 @@ export function Explorer({ graph }: { graph: Graph }) {
     setSearch("");
   };
   function showPath(destination: string, preferred?: string[]) {
+    const route = resolveShortestPath(origin, destination, links, preferred);
+    const path = route.path;
     setTrace({
       destination,
       links,
-      route: resolveShortestPath(origin, destination, links, preferred),
-      announcement: "",
+      route,
+      announcement: {
+        text: path
+          ? `${degreesOfSeparation(path)}. ${path.map((id) => person(id).name).join(" → ")}.`
+          : `No connection yet between ${person(origin).name} and ${person(destination).name}.`,
+        inline: false,
+      },
     });
   }
   const visible = useMemo(
@@ -191,15 +216,16 @@ export function Explorer({ graph }: { graph: Graph }) {
         </aside>
       </section>
       <section className="details">
-        <p role="status">{currentTrace?.announcement}</p>
+        <p
+          role="status"
+          className={currentTrace?.announcement.inline ? undefined : "sr-only"}
+        >
+          {currentTrace?.announcement.text}
+        </p>
         <h2>
           {dest
-            ? path?.length
-              ? path?.length -
-                1 +
-                " " +
-                (path.length === 2 ? "degree" : "degrees") +
-                " of separation"
+            ? path
+              ? degreesOfSeparation(path)
               : "No connection yet"
             : "Direct connections"}
         </h2>

@@ -26,8 +26,13 @@ async function choosePathThroughAlex(page: Page) {
   await page.getByRole("textbox", { name: "Search people" }).fill("@sam");
   await page.getByRole("button", { name: /Sam Ortiz @sam/ }).click();
   await page.getByRole("button", { name: "Show path from Maya" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "2 degrees of separation. Maya Chen → Jules Rivera → Sam Ortiz.",
+  );
   await page.getByRole("button", { name: "Show another path" }).click();
-  await expect(page.locator(".details")).toContainText("Alex Morgan");
+  await expect(page.getByRole("status")).toHaveText(
+    "2 degrees of separation. Maya Chen → Alex Morgan → Sam Ortiz.",
+  );
 }
 
 function updateGraph(page: Page, links: Link[]) {
@@ -62,10 +67,11 @@ test("unrelated edits and label changes preserve the chosen path quietly", async
   await choosePathThroughAlex(page);
   const details = page.locator(".details");
   const status = page.getByRole("status");
+  const announcement = await status.textContent();
   const withoutBookClub = demo.links.filter((link) => link.b !== "theo");
   await updateGraph(page, withoutBookClub);
   await expect(details).toContainText("Alex Morgan");
-  await expect(status).toBeEmpty();
+  await expect(status).toHaveText(announcement!);
 
   const map = page.getByRole("img", { name: /Relationship map/ });
   const previousMap = await map.screenshot();
@@ -82,7 +88,7 @@ test("unrelated edits and label changes preserve the chosen path quietly", async
   await expect(
     page.getByRole("heading", { name: "2 degrees of separation" }),
   ).toBeVisible();
-  await expect(status).toBeEmpty();
+  await expect(status).toHaveText(announcement!);
   await expect
     .poll(async () => (await map.screenshot()).equals(previousMap))
     .toBe(false);
@@ -136,4 +142,16 @@ test("a removed route falls back and later reconnects with the same endpoints", 
   await expect(focused).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(focused).toHaveCount(0);
+});
+
+test("explicitly tracing an isolated destination announces the result", async ({
+  page,
+}) => {
+  await page.goto(fixtureUrl.href);
+  await page.getByRole("textbox", { name: "Search people" }).fill("@robin");
+  await page.getByRole("button", { name: /Robin Lee @robin/ }).click();
+  await page.getByRole("button", { name: "Show path from Maya" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "No connection yet between Maya Chen and Robin Lee.",
+  );
 });
