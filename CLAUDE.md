@@ -11,3 +11,17 @@ Convex agent skills for common tasks can be installed by running
 `npx convex ai-files install`.
 
 <!-- convex-ai-end -->
+
+## Agent skills
+
+### Issue tracker
+
+Specs and tickets live in this clone’s GitHub repository. See [issue tracker](docs/agents/issue-tracker.md).
+
+### Triage labels
+
+Use the five canonical roles in [triage labels](docs/agents/triage-labels.md).
+
+### Domain docs
+
+Use the single-context glossary and ADRs described in [domain docs](docs/agents/domain.md).

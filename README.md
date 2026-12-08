@@ -25,3 +25,7 @@ Run `pnpm check` for graph tests, type checking and the production build. Instal
 Import your fork into Vercel as a Vite project. Set `CONVEX_DEPLOY_KEY` for the matching Convex environment. Set `VITE_CONVEX_SITE_URL` to that deployment’s HTTP actions origin. Configure the backend settings above for the deployed frontend origin. The repository build command deploys Convex and injects `VITE_CONVEX_URL` into the Vite build. Configure preview environments with their own matching backend URLs, secrets, and trusted frontend origin. See the [Convex hosting guide](https://docs.convex.dev/production/hosting/vercel).
 
 [Contributing](CONTRIBUTING.md) · [Domain glossary](GLOSSARY.md) · [Auth decision](docs/adr/0001-authentication.md) · [MIT license](LICENSE)
+
+## Issue tracking
+
+Use GitHub Issues in your own fork. Enable Issues under repository settings, and create the five labels listed in [triage labels](docs/agents/triage-labels.md). The Matt Pocock to-spec, to-tickets, and triage skills use the [repo conventions](docs/agents/issue-tracker.md).

@@ -19,7 +19,8 @@ export function Explorer({ graph }: { graph: Graph }) {
     [dest, setDest] = useState(""),
     [search, setSearch] = useState(""),
     [path, setPath] = useState<string[]>([]),
-    [hasNext, setHasNext] = useState(false);
+    [hasNext, setHasNext] = useState(false),
+    [hasAlternatives, setHasAlternatives] = useState(false);
   const routes = useRef<Generator<string[]> | null>(null),
     upcoming = useRef<string[] | undefined>(undefined);
   const person = (id: string) => people.find((p) => p.id === id)!;
@@ -36,11 +37,13 @@ export function Explorer({ graph }: { graph: Graph }) {
     setPath(current);
     upcoming.current = routes.current?.next().value;
     setHasNext(Boolean(upcoming.current));
+    if (upcoming.current) setHasAlternatives(true);
   }
   function trace(id: string) {
     setDest(id);
     setPath([]);
     setHasNext(false);
+    setHasAlternatives(false);
     routes.current = shortestPaths(origin, id, links);
     upcoming.current = routes.current.next().value;
     advance();
@@ -201,7 +204,7 @@ export function Explorer({ graph }: { graph: Graph }) {
                 Show another path
               </Button>
             )}
-            {path.length > 0 && !hasNext && (
+            {hasAlternatives && !hasNext && (
               <Button variant="ghost" onClick={() => trace(dest)}>
                 Show first path
               </Button>

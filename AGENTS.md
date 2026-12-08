@@ -11,3 +11,7 @@ Convex agent skills for common tasks can be installed by running
 `npx convex ai-files install`.
 
 <!-- convex-ai-end -->
+
+## Agent skills
+
+Follow the issue tracker, triage labels, and domain docs conventions in [CLAUDE.md](CLAUDE.md#agent-skills).

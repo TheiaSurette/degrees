@@ -100,9 +100,14 @@ export function NetworkMap({
     cy.on("tap", "node", (e) => select.current(e.target.id()));
     const fit = () => {
       cy.resize();
-      cy.fit(cy.elements(), 32);
-      cy.zoom(Math.min(cy.zoom(), 1.35));
-      cy.center(cy.elements());
+      // The origin is at (0, 0). Fit bounds symmetrically around it.
+      const box = cy.elements().boundingBox();
+      const width = Math.max(1, Math.abs(box.x1), Math.abs(box.x2)) * 2;
+      const height = Math.max(1, Math.abs(box.y1), Math.abs(box.y2)) * 2;
+      cy.zoom(
+        Math.min((cy.width() - 32) / width, (cy.height() - 32) / height, 1.35),
+      );
+      cy.pan({ x: cy.width() / 2, y: cy.height() / 2 });
     };
     fit();
     const ro = new ResizeObserver(fit);

@@ -1,3 +1,4 @@
+import { community } from "../src/community";
 import { createClient, type GenericCtx } from "@convex-dev/better-auth";
 import { convex, crossDomain } from "@convex-dev/better-auth/plugins";
 import { betterAuth } from "better-auth/minimal";
@@ -31,7 +32,7 @@ export function createAuth(ctx: GenericCtx<DataModel>) {
             body: JSON.stringify({
               from,
               to: email,
-              subject: "Your Degrees sign-in code",
+              subject: "Your " + community.name + " sign-in code",
               text: "Your sign-in code is " + otp + ".",
             }),
           });
