@@ -1,4 +1,4 @@
-import { useMemo, useState, useRef } from "react";
+import { useMemo, useState } from "react";
 import {
   ArrowUpRight,
   ChevronRight,
@@ -10,49 +10,69 @@ import {
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { NetworkMap } from "./map";
-import { between, neighborhood, shortestPaths, type Graph } from "@/lib/graph";
+import {
+  between,
+  neighborhood,
+  resolveShortestPath,
+  type Graph,
+  type Link,
+} from "@/lib/graph";
 import { community } from "@/community";
 export function Explorer({ graph }: { graph: Graph }) {
   const { people, links, viewer } = graph;
-  const [origin, setOrigin] = useState(viewer),
-    [selected, setSelected] = useState(viewer),
-    [dest, setDest] = useState(""),
-    [search, setSearch] = useState(""),
-    [path, setPath] = useState<string[]>([]),
-    [hasNext, setHasNext] = useState(false),
-    [hasAlternatives, setHasAlternatives] = useState(false);
-  const routes = useRef<Generator<string[]> | null>(null),
-    upcoming = useRef<string[] | undefined>(undefined);
+  const [origin, setOrigin] = useState(viewer);
+  const [selected, setSelected] = useState(viewer);
+  const [search, setSearch] = useState("");
+  const [trace, setTrace] = useState<{
+    destination: string;
+    links: Link[];
+    route: ReturnType<typeof resolveShortestPath>;
+    announcement: string;
+  }>();
+  const [alternativeFocused, setAlternativeFocused] = useState(false);
   const person = (id: string) => people.find((p) => p.id === id)!;
+  let currentTrace = trace;
+  if (trace && trace.links !== links) {
+    const previous = trace.route.path;
+    const route = resolveShortestPath(
+      origin,
+      trace.destination,
+      links,
+      previous,
+    );
+    let announcement = trace.announcement;
+    if (!previous && route.path) {
+      announcement = "Connection restored. Showing a shortest path.";
+    } else if (previous && !route.path) {
+      announcement =
+        "No connection yet. The previous path is no longer available.";
+    } else if (previous && route.path !== previous) {
+      const names = route.path?.map((id) => person(id).name).join(" → ");
+      announcement = `The graph changed. Showing a new shortest path. ${names}`;
+    }
+    currentTrace = { ...trace, links, route, announcement };
+    setTrace(currentTrace);
+  }
+  const dest = currentTrace?.destination;
+  const { path, alternative, wraps } = currentTrace?.route ?? {};
+
   const center = (id: string) => {
     setOrigin(id);
     setSelected(id);
-    setDest("");
-    setPath([]);
+    setTrace(undefined);
     setSearch("");
   };
-  function advance() {
-    const current = upcoming.current;
-    if (!current) return;
-    setPath(current);
-    upcoming.current = routes.current?.next().value;
-    setHasNext(Boolean(upcoming.current));
-    if (upcoming.current) setHasAlternatives(true);
-  }
-  function trace(id: string) {
-    setDest(id);
-    setPath([]);
-    setHasNext(false);
-    setHasAlternatives(false);
-    routes.current = shortestPaths(origin, id, links);
-    upcoming.current = routes.current.next().value;
-    advance();
+  function showPath(destination: string, preferred?: string[]) {
+    setTrace({
+      destination,
+      links,
+      route: resolveShortestPath(origin, destination, links, preferred),
+      announcement: "",
+    });
   }
   const visible = useMemo(
     () =>
-      dest
-        ? new Set(path.length ? path : [origin, dest])
-        : neighborhood(origin, links),
+      dest ? new Set(path ?? [origin, dest]) : neighborhood(origin, links),
     [dest, path, origin, links],
   );
   const shown = useMemo(
@@ -62,7 +82,8 @@ export function Explorer({ graph }: { graph: Graph }) {
   const edges = useMemo(
     () =>
       dest
-        ? path.slice(1).map((b, i) => between(links, path[i], b)!)
+        ? (path?.slice(1).flatMap((b, i) => between(links, path[i], b) ?? []) ??
+          [])
         : links.filter((e) => visible.has(e.a) && visible.has(e.b)),
     [links, visible, dest, path],
   );
@@ -161,7 +182,7 @@ export function Explorer({ graph }: { graph: Graph }) {
             <Button
               variant="outline"
               disabled={selected === origin}
-              onClick={() => trace(selected)}
+              onClick={() => showPath(selected)}
             >
               <Route />
               Show path from {person(origin).name.split(" ")[0]}
@@ -169,11 +190,12 @@ export function Explorer({ graph }: { graph: Graph }) {
           </div>
         </aside>
       </section>
-      <section className="details" aria-live="polite">
+      <section className="details">
+        <p role="status">{currentTrace?.announcement}</p>
         <h2>
           {dest
-            ? path.length
-              ? path.length -
+            ? path?.length
+              ? path?.length -
                 1 +
                 " " +
                 (path.length === 2 ? "degree" : "degrees") +
@@ -184,29 +206,24 @@ export function Explorer({ graph }: { graph: Graph }) {
         {dest ? (
           <>
             <p>
-              {path.map((id, i) => (
+              {path?.map((id, i) => (
                 <span key={id}>
-                  {i > 0 && (
-                    <em>
-                      {" "}
-                      — {between(links, path[i - 1], id)?.labels.join(
-                        ", ",
-                      )}{" "}
-                      —{" "}
-                    </em>
-                  )}
+                  {i > 0 && <em> — {edges[i - 1]?.labels.join(", ")} — </em>}
                   {person(id).name}
                 </span>
               ))}
             </p>
-            {hasNext && (
-              <Button variant="outline" onClick={advance}>
-                Show another path
-              </Button>
-            )}
-            {hasAlternatives && !hasNext && (
-              <Button variant="ghost" onClick={() => trace(dest)}>
-                Show first path
+            {(alternative || alternativeFocused) && (
+              <Button
+                variant={wraps ? "ghost" : "outline"}
+                aria-disabled={!alternative}
+                onFocus={() => setAlternativeFocused(true)}
+                onBlur={() => setAlternativeFocused(false)}
+                onClick={() => {
+                  if (alternative) showPath(dest, alternative);
+                }}
+              >
+                {wraps ? "Show first path" : "Show another path"}
               </Button>
             )}
           </>
