@@ -40,6 +40,7 @@ export function NetworkMap({
           };
         }),
         ...links.map((e) => ({
+          classes: e.a !== origin && e.b !== origin ? "neighbor-link" : "",
           data: {
             id: "edge-" + e.a + "-" + e.b,
             source: e.a,
@@ -93,6 +94,14 @@ export function NetworkMap({
             "text-background-padding": "3px",
             "text-rotation": "autorotate",
             "curve-style": "straight",
+          },
+        },
+        {
+          selector: "edge.neighbor-link",
+          style: {
+            "curve-style": "unbundled-bezier",
+            "control-point-distances": [125],
+            "control-point-weights": [0.5],
           },
         },
       ],
