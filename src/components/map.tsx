@@ -1,9 +1,23 @@
 import cytoscape from "cytoscape";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Maximize, Minus, Plus } from "lucide-react";
 import { ProfileAvatar } from "./profile-avatar";
 import { Button } from "./ui/button";
-import { mapLabelPlacements, placeMapLabels } from "@/lib/map-labels";
+import {
+  clearNodesFromLabels,
+  mapLabelLeader,
+  mapLabelPlacements,
+  placeMapCallout,
+  placeMapLabels,
+  type LabelAnchor,
+} from "@/lib/map-labels";
 import { springProgress } from "@/lib/map-motion";
 import { networkGroups } from "@/lib/network-groups";
 import { hopsFrom, relaxNetwork } from "@/lib/network-layout";
@@ -23,6 +37,12 @@ const morphDuration = 520;
 const morphStagger = 48;
 const morphDurationVariation = 35;
 const denseContextThreshold = 40;
+const arrowDirections: Record<string, cytoscape.Position | undefined> = {
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+};
 const goldenAngle = Math.PI * (3 - Math.sqrt(5));
 
 function clusterPositions(
@@ -125,6 +145,13 @@ export function NetworkMap({
 }) {
   const host = useRef<HTMLDivElement>(null);
   const avatarLayer = useRef<HTMLDivElement>(null);
+  const keyboardMap = useRef<HTMLDivElement>(null);
+  const keyboardName = useRef<HTMLSpanElement>(null);
+  const leaders = useRef<SVGPathElement>(null);
+  const calloutLeader = useRef<SVGPathElement>(null);
+  const callout = useRef<HTMLDivElement>(null);
+  const refreshLabels = useRef<() => void>(null);
+  const keyboardHint = useId();
   const core = useRef<cytoscape.Core>(null);
   const fitMap = useRef<() => void>(null);
   const fitCenter = useRef({ x: 0, y: 0 });
@@ -236,7 +263,9 @@ export function NetworkMap({
                 ? "dense-focus-node"
                 : "dense-context-node"
               : "",
-            !pathOrder && Math.sin(angles.get(p.id) ?? 0) < 0
+            !pathOrder &&
+            (activeIds.has(p.id) || !denseContext) &&
+            Math.sin(angles.get(p.id) ?? 0) < 0
               ? "above-origin"
               : "",
           ].join(" "),
@@ -307,12 +336,8 @@ export function NetworkMap({
         },
         {
           selector: "node.dense-context-node",
-          style: { "text-opacity": 0 },
-        },
-        {
-          selector: "node.dense-context-node.show-context-label",
           style: {
-            "text-opacity": 1,
+            "text-opacity": 0,
             "text-margin-x": (node: cytoscape.SingularElementArgument) =>
               Number(node.data("labelX")),
             "text-margin-y": (node: cytoscape.SingularElementArgument) =>
@@ -320,8 +345,12 @@ export function NetworkMap({
           },
         },
         {
+          selector: "node.dense-context-node.show-context-label",
+          style: { "text-opacity": 1 },
+        },
+        {
           selector: "node.dense-focus-node",
-          style: { "font-size": 21 },
+          style: { "font-size": 21, "z-index": 1 },
         },
         {
           selector: "node.above-origin",
@@ -369,7 +398,7 @@ export function NetworkMap({
           style: { shape: "diamond" },
         },
         {
-          selector: "node.selected-profile",
+          selector: "node.selected-profile, node.keyboard-profile",
           style: {
             "outline-color": "#17463a",
             "outline-width": 2,
@@ -491,8 +520,79 @@ export function NetworkMap({
       includeEdges: false,
       includeOverlays: false,
     };
+    const anchors = new Map<string, LabelAnchor>();
     let labelFrame = 0;
-    let visibleLabels = new Map<string, { x: number; y: number }>();
+    let visibleLabels: ReturnType<typeof placeMapLabels> = new Map();
+    let hoveredId: string | undefined;
+    let keyboardId: string | undefined;
+    let dismissedReveal = false;
+
+    function inViewport({ x, y }: cytoscape.Position) {
+      return x >= 0 && x <= cy.width() && y >= 0 && y <= cy.height();
+    }
+
+    function nodeBody(node: cytoscape.NodeSingular) {
+      const { x, y } = node.renderedPosition();
+      const horizontalRadius = node.renderedOuterWidth() / 2;
+      const verticalRadius = node.renderedOuterHeight() / 2;
+      return {
+        x1: x - horizontalRadius,
+        x2: x + horizontalRadius,
+        y1: y - verticalRadius,
+        y2: y + verticalRadius,
+      };
+    }
+
+    function positionLabels() {
+      leaders.current?.setAttribute(
+        "d",
+        Array.from(visibleLabels, ([id, { anchor }]) => {
+          if (anchor === "default") return "";
+          const node = cy.getElementById(id);
+          return mapLabelLeader(
+            nodeBody(node),
+            node.renderedBoundingBox(labelOnly),
+          );
+        }).join(""),
+      );
+
+      const element = callout.current;
+      if (!element) return;
+      const id = keyboardId ?? hoveredId ?? currentSelection.current;
+      const node = cy.getElementById(id ?? "");
+      const reveal =
+        !dismissedReveal &&
+        node.hasClass("dense-context-node") &&
+        !visibleLabels.has(node.id()) &&
+        inViewport(node.renderedPosition());
+      element.hidden = !reveal;
+      if (!reveal) {
+        calloutLeader.current?.removeAttribute("d");
+        return;
+      }
+
+      const name = String(node.data("label"));
+      if (element.textContent !== name) element.textContent = name;
+      const bounds = nodeBody(node);
+      const box = placeMapCallout(
+        bounds,
+        { width: element.offsetWidth, height: element.offsetHeight },
+        { width: cy.width(), height: cy.height() },
+        [
+          ...focusElements.map((element) =>
+            element.renderedBoundingBox(labelOnly),
+          ),
+          ...focusElements.nodes().map(nodeBody),
+        ],
+      );
+      if (!box) {
+        element.hidden = true;
+        calloutLeader.current?.removeAttribute("d");
+        return;
+      }
+      element.style.transform = `translate3d(${box.x1}px, ${box.y1}px, 0)`;
+      calloutLeader.current?.setAttribute("d", mapLabelLeader(bounds, box));
+    }
 
     function updateContextLabels() {
       labelFrame = 0;
@@ -506,9 +606,8 @@ export function NetworkMap({
         ? placeMapLabels(
             contextNodes.map((node) => {
               const box = node.renderedBoundingBox(labelOnly);
-              const previous = visibleLabels.get(node.id());
-              const x = (previous?.x ?? 0) * zoom;
-              const y = (previous?.y ?? 0) * zoom;
+              const x = Number(node.data("labelX")) * zoom;
+              const y = (Number(node.data("labelY")) - 7) * zoom;
               const base = {
                 x1: box.x1 - x,
                 x2: box.x2 - x,
@@ -517,48 +616,136 @@ export function NetworkMap({
               };
               return {
                 id: node.id(),
-                placements: mapLabelPlacements(
-                  base,
-                  node.renderedBoundingBox({ includeLabels: false }),
-                ),
+                placements: mapLabelPlacements(base, nodeBody(node), zoom),
               };
             }),
             [
               ...cy.nodes().map((node) => ({
                 owner: node.id(),
-                box: node.renderedBoundingBox({ includeLabels: false }),
+                box: nodeBody(node),
               })),
               ...focusElements.map((element) => ({
                 box: element.renderedBoundingBox(labelOnly),
               })),
             ],
             { width: cy.width(), height: cy.height() },
+            anchors,
           )
-        : new Map<string, { x: number; y: number }>();
-      // Keep offsets in model units so a zoom can recover the original box.
-      for (const [id, offset] of next) {
-        next.set(id, { x: offset.x / zoom, y: offset.y / zoom });
-      }
+        : new Map();
       cy.batch(() => {
         for (const id of visibleLabels.keys()) {
           if (!next.has(id))
             cy.getElementById(id).removeClass("show-context-label");
         }
-        for (const [id, { x, y }] of next) {
-          const previous = visibleLabels.get(id);
+        for (const [id, { offset }] of next) {
           const node = cy.getElementById(id);
-          if (previous?.x !== x || previous?.y !== y) {
-            node.data({ labelX: x, labelY: 7 + y });
+          if (!visibleLabels.has(id)) {
+            node.data({ labelX: offset.x / zoom, labelY: 7 + offset.y / zoom });
+            node.addClass("show-context-label");
           }
-          if (!previous) node.addClass("show-context-label");
         }
       });
       visibleLabels = next;
+      positionLabels();
     }
 
     function scheduleContextLabels() {
       if (contextNodes && !labelFrame)
         labelFrame = requestAnimationFrame(updateContextLabels);
+    }
+
+    function focusNode(id: string | undefined) {
+      cy.getElementById(keyboardId ?? "").removeClass("keyboard-profile");
+      keyboardId = id;
+      dismissedReveal = false;
+      const node = cy.getElementById(id ?? "");
+      node.addClass("keyboard-profile");
+      if (keyboardName.current) {
+        keyboardName.current.textContent =
+          id === undefined ? "" : String(node.data("label"));
+      }
+      positionLabels();
+    }
+
+    function onMapFocus() {
+      if (!keyboardMap.current?.matches(":focus-visible")) return;
+      const preferred = cy.getElementById(currentSelection.current ?? origin);
+      const start =
+        preferred.nonempty() && inViewport(preferred.renderedPosition())
+          ? preferred
+          : cy
+              .nodes()
+              .filter((node) => inViewport(node.renderedPosition()))
+              .first();
+      if (start.nonempty()) focusNode(start.id());
+    }
+
+    function onMapKey(event: KeyboardEvent) {
+      if (event.key === "Enter" || event.key === " ") {
+        if (!keyboardId) return;
+        event.preventDefault();
+        select.current(keyboardId);
+        return;
+      }
+      const direction = arrowDirections[event.key];
+      if (!direction) return;
+      event.preventDefault();
+      if (!keyboardId) {
+        onMapFocus();
+        return;
+      }
+      const current = cy.getElementById(keyboardId).renderedPosition();
+      let nearest: string | undefined;
+      let distance = Infinity;
+      cy.nodes().forEach((node) => {
+        const candidate = node.renderedPosition();
+        if (!inViewport(candidate)) return;
+        const x = candidate.x - current.x;
+        const y = candidate.y - current.y;
+        const forward = x * direction.x + y * direction.y;
+        if (forward <= 0) return;
+        const sideways = x * direction.y - y * direction.x;
+        const score = Math.hypot(forward, sideways * 2);
+        if (score >= distance) return;
+        distance = score;
+        nearest = node.id();
+      });
+      if (nearest) focusNode(nearest);
+    }
+
+    function onMapBlur() {
+      focusNode(undefined);
+    }
+
+    function clearHover() {
+      hoveredId = undefined;
+      positionLabels();
+    }
+
+    function dismissName(event: KeyboardEvent) {
+      if (event.key !== "Escape" || callout.current?.hidden !== false) return;
+      dismissedReveal = true;
+      positionLabels();
+    }
+
+    if (contextNodes) {
+      const controls = keyboardMap.current;
+      controls?.addEventListener("focus", onMapFocus);
+      controls?.addEventListener("blur", onMapBlur);
+      controls?.addEventListener("keydown", onMapKey);
+      document.addEventListener("keydown", dismissName);
+      host.current?.addEventListener("mouseleave", clearHover);
+      cy.on("mouseover", ".dense-context-node", (event) => {
+        hoveredId = event.target.id();
+        dismissedReveal = false;
+        positionLabels();
+      });
+      cy.on("mouseout", ".dense-context-node", clearHover);
+      cy.on("render", positionLabels);
+      refreshLabels.current = () => {
+        dismissedReveal = false;
+        positionLabels();
+      };
     }
 
     function syncControls() {
@@ -575,7 +762,11 @@ export function NetworkMap({
       );
     }
     cy.on("zoom pan", syncControls);
-    cy.on("tap", "node", (event) => select.current(event.target.id()));
+    cy.on("tap", "node", (event) => {
+      dismissedReveal = false;
+      select.current(event.target.id());
+      positionLabels();
+    });
     cy.on("tap", (event) => {
       if (event.target === cy) select.current(undefined);
     });
@@ -677,6 +868,23 @@ export function NetworkMap({
         cy.nodes().positions(
           (node) => positions.get(node.id()) ?? node.position(),
         );
+        const moves = clearNodesFromLabels(
+          cy.nodes(".dense-context-node").map((node) => ({
+            id: node.id(),
+            box: node.boundingBox({ includeLabels: false }),
+          })),
+          focusElements.map((element) => element.boundingBox(labelOnly)),
+          cy
+            .nodes(".dense-focus-node")
+            .map((node) => node.boundingBox({ includeLabels: false })),
+        );
+        cy.batch(() => {
+          for (const [id, offset] of moves) {
+            const node = cy.getElementById(id);
+            const { x, y } = node.position();
+            node.position({ x: x + offset.x, y: y + offset.y });
+          }
+        });
       }
       // Fit the radial neighborhood or the entire ordered path around its center.
       const nodesAndEdges = cy
@@ -830,6 +1038,16 @@ export function NetworkMap({
         },
       };
       observer.disconnect();
+      keyboardMap.current?.removeEventListener("focus", onMapFocus);
+      keyboardMap.current?.removeEventListener("blur", onMapBlur);
+      keyboardMap.current?.removeEventListener("keydown", onMapKey);
+      document.removeEventListener("keydown", dismissName);
+      host.current?.removeEventListener("mouseleave", clearHover);
+      refreshLabels.current = null;
+      if (keyboardName.current) keyboardName.current.textContent = "";
+      if (callout.current) callout.current.hidden = true;
+      leaders.current?.removeAttribute("d");
+      calloutLeader.current?.removeAttribute("d");
       cy.off("render", positionAvatars);
       cancelAnimationFrame(morphFrame);
       cancelAnimationFrame(labelFrame);
@@ -853,6 +1071,7 @@ export function NetworkMap({
     core.current?.nodes().forEach((node) => {
       node.toggleClass("selected-profile", node.id() === selected);
     });
+    refreshLabels.current?.();
   }, [selected]);
 
   function zoomBy(factor: number) {
@@ -867,7 +1086,28 @@ export function NetworkMap({
 
   return (
     <>
-      <div className="map-viewport">
+      <div
+        className="map-viewport"
+        ref={keyboardMap}
+        tabIndex={people.length > denseContextThreshold ? 0 : undefined}
+        role={people.length > denseContextThreshold ? "group" : undefined}
+        aria-label={
+          people.length > denseContextThreshold
+            ? "Explore graph nodes"
+            : undefined
+        }
+        aria-describedby={
+          people.length > denseContextThreshold ? keyboardHint : undefined
+        }
+      >
+        {people.length > denseContextThreshold && (
+          <>
+            <span className="sr-only" id={keyboardHint}>
+              Use arrow keys to move between people and Enter to open a profile.
+            </span>
+            <span className="sr-only" role="status" ref={keyboardName} />
+          </>
+        )}
         <div
           className="network-map"
           role="img"
@@ -886,6 +1126,15 @@ export function NetworkMap({
             </div>
           ))}
         </div>
+        {people.length > denseContextThreshold && (
+          <div className="map-label-layer" aria-hidden="true">
+            <svg className="map-label-leaders">
+              <path ref={leaders} />
+              <path className="map-callout-leader" ref={calloutLeader} />
+            </svg>
+            <div className="map-name-callout" ref={callout} hidden />
+          </div>
+        )}
         <div
           className="map-layout-guide"
           ref={layoutGuide}

@@ -159,6 +159,53 @@ test("the public demo can find and trace a person in the large graph", async ({
   await expect(fit).toBeDisabled();
 });
 
+test("a hidden graph name is revealed by keyboard, hover, and tap", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/");
+  const explorer = page.getByRole("group", { name: "Explore graph nodes" });
+  const callout = page.locator(".map-name-callout");
+  const leader = page.locator(".map-callout-leader");
+  const focusedName = explorer.getByRole("status");
+  await explorer.focus();
+  await expect(focusedName).toHaveText("Maya Chen");
+  await expect(callout).toBeHidden();
+
+  for (let step = 0; step < 12 && !(await callout.isVisible()); step++)
+    await explorer.press("ArrowRight");
+  await expect(callout).toBeVisible();
+  const name = await focusedName.textContent();
+  await expect(callout).toHaveText(name!);
+  const point = await leader.evaluate((path: SVGPathElement) => {
+    const start = path.getPointAtLength(0);
+    const towardLabel = path.getPointAtLength(1);
+    const viewport = path.ownerSVGElement!.getBoundingClientRect();
+    return {
+      x: viewport.left + start.x + 3 * (start.x - towardLabel.x),
+      y: viewport.top + start.y + 3 * (start.y - towardLabel.y),
+    };
+  });
+  await explorer.press("Escape");
+  await expect(callout).toBeHidden();
+  await explorer.blur();
+
+  if (isMobile) {
+    await page.touchscreen.tap(point.x, point.y);
+    await expect(
+      page.getByRole("group", { name: "Selected profile" }),
+    ).toContainText(name!);
+    await expect(callout).toHaveText(name!);
+    await expect(callout).toBeVisible();
+  } else {
+    await page.mouse.move(point.x, point.y);
+    await expect(callout).toHaveText(name!);
+    await expect(callout).toBeVisible();
+    await page.mouse.move(1, 1);
+    await expect(callout).toBeHidden();
+  }
+});
+
 test("graph avatars follow the current neighborhood and traced path", async ({
   page,
   isMobile,
