@@ -25,7 +25,7 @@ export function NetworkMap({
   people: Person[];
   links: Link[];
   origin: string;
-  onSelect: (id: string) => void;
+  onSelect: (id: string | undefined) => void;
   selected?: string;
   destination?: string;
   path?: string[];
@@ -285,6 +285,9 @@ export function NetworkMap({
     }
     cy.on("zoom pan", syncControls);
     cy.on("tap", "node", (event) => select.current(event.target.id()));
+    cy.on("tap", (event) => {
+      if (event.target === cy) select.current(undefined);
+    });
     let morphFrame = 0;
     const fit = () => {
       cancelAnimationFrame(morphFrame);

@@ -37,7 +37,7 @@ test("search, trace alternate routes, recenter and return home", async ({
     /Jules Rivera$/,
     /Sam Ortiz$/,
   ]);
-  await expect(itinerary.locator(".itinerary-relationship")).toHaveText([
+  await expect(itinerary.locator(".relationship-label")).toHaveText([
     "bandmates",
     "studio mates",
   ]);
