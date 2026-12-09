@@ -144,6 +144,18 @@ export function Explorer({
       path?.slice(1).map((id, index) => between(links, path[index], id)) ?? [],
     [path, links],
   );
+  const labeledLinks = useMemo(
+    () =>
+      new Set(
+        path
+          ? pathLinks.filter((link) => link !== undefined)
+          : links.filter(({ a, b }) => a === origin || b === origin),
+      ),
+    [path, pathLinks, links, origin],
+  );
+  const visibleRelationships = [...labeledLinks].filter(({ labels }) =>
+    labels.some((label) => label.trim()),
+  );
   const query = search.toLowerCase().trim();
   const list = people.filter((p) =>
     (p.name + " @" + p.handle).toLowerCase().includes(query),
@@ -416,13 +428,13 @@ export function Explorer({
             >
               <div id={relationshipsId}>
                 <h3>Visible relationships</h3>
-                {links.length ? (
+                {visibleRelationships.length ? (
                   <ul
                     className="relationship-list"
                     role="list"
                     aria-label="Visible relationships"
                   >
-                    {links.map(({ a, b, labels }) => (
+                    {visibleRelationships.map(({ a, b, labels }) => (
                       <li key={JSON.stringify([a, b])}>
                         {profileButton(a)}
                         <span className="relationship-label">
@@ -441,6 +453,7 @@ export function Explorer({
           <NetworkMap
             people={people}
             links={links}
+            labeledLinks={labeledLinks}
             origin={origin}
             selected={selected}
             destination={dest}

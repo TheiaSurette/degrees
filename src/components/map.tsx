@@ -15,6 +15,7 @@ import { community } from "@/community";
 export function NetworkMap({
   people,
   links,
+  labeledLinks,
   origin,
   onSelect,
   selected,
@@ -24,6 +25,7 @@ export function NetworkMap({
 }: {
   people: Person[];
   links: Link[];
+  labeledLinks: ReadonlySet<Link>;
   origin: string;
   onSelect: (id: string | undefined) => void;
   selected?: string;
@@ -116,20 +118,16 @@ export function NetworkMap({
           ].join(" "),
         })),
         ...links.map((e) => {
-          const adjacent =
-            e.a === origin ? e.b : e.b === origin ? e.a : undefined;
-          const from = pathOrder?.get(e.a);
-          const to = pathOrder?.get(e.b);
-          const onPath =
-            from !== undefined && to !== undefined && Math.abs(from - to) === 1;
+          const adjacent = e.a === origin ? e.b : e.a;
+          const hasLabel = labeledLinks.has(e);
           return {
-            classes: onPath
-              ? "traced-link"
-              : !pathOrder && adjacent
-                ? Math.cos(angles.get(adjacent)!) < 0
+            classes: !hasLabel
+              ? "context-link"
+              : pathOrder
+                ? "traced-link"
+                : Math.cos(angles.get(adjacent)!) < 0
                   ? "link-left"
-                  : "link-right"
-                : "context-link",
+                  : "link-right",
             data: {
               id: "edge-" + e.a + "-" + e.b,
               source: e.a,
@@ -496,7 +494,7 @@ export function NetworkMap({
       fitMap.current = null;
       cy.destroy();
     };
-  }, [people, links, origin, destination, path, fontReady]);
+  }, [people, links, labeledLinks, origin, destination, path, fontReady]);
 
   useEffect(() => {
     core.current?.nodes().forEach((node) => {

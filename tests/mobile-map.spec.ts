@@ -13,7 +13,7 @@ test("selecting a person exposes named map actions", async ({ page }) => {
   ).toBeInViewport();
 });
 
-test("the relationship view includes links from the whole graph", async ({
+test("the relationship card follows the labels in the current view", async ({
   page,
 }) => {
   await page.goto("/");
@@ -21,23 +21,49 @@ test("the relationship view includes links from the whole graph", async ({
   const relationships = page.getByRole("list", {
     name: "Visible relationships",
   });
-  await expect(relationships.getByRole("listitem")).toHaveCount(7);
-  const choir = relationships
+  const labels = relationships.locator(".relationship-label");
+  await expect(labels).toHaveText([
+    "bandmates",
+    "former coworkers",
+    "neighbors",
+    "book club",
+  ]);
+  const bandmates = relationships
     .getByRole("listitem")
-    .filter({ hasText: "choir friends" });
-  const jules = choir.getByRole("button", { name: "Jules Rivera" });
-  const imani = choir.getByRole("button", { name: "Imani Reed" });
+    .filter({ hasText: "bandmates" });
+  const jules = bandmates.getByRole("button", { name: "Jules Rivera" });
   await expect(jules.locator("img")).toBeVisible();
-  await expect(imani.locator(".avatar")).toHaveText("IR");
   await expect(jules).toHaveCSS("text-decoration-line", "none");
+  const imani = relationships.getByRole("button", { name: "Imani Reed" });
+  await expect(imani.locator(".avatar")).toHaveText("IR");
   await imani.click();
   await expect(
     page.getByRole("group", { name: "Selected profile" }),
   ).toContainText("Imani Reed");
   await jules.press("Enter");
-  await expect(
-    page.getByRole("button", { name: "Center on Jules Rivera" }),
-  ).toBeFocused();
+  const center = page.getByRole("button", { name: "Center on Jules Rivera" });
+  await expect(center).toBeFocused();
+  await center.click();
+  await expect(labels).toHaveText([
+    "bandmates",
+    "choir friends",
+    "studio mates",
+  ]);
+
+  await page.getByRole("button", { name: "Back to me" }).click();
+  await page.getByRole("textbox", { name: "Find a person" }).fill("@sam");
+  await page.getByRole("button", { name: /Sam Ortiz @sam/ }).click();
+  await page.getByRole("button", { name: "Trace path to Sam Ortiz" }).click();
+  await page.getByRole("button", { name: "View relationships" }).click();
+  await expect(labels).toHaveText(["bandmates", "studio mates"]);
+  await page.getByRole("button", { name: "Show another path" }).click();
+  await expect(labels).toHaveText(["former coworkers", "cycling club"]);
+
+  await page.getByRole("textbox", { name: "Find a person" }).fill("@robin");
+  await page.getByRole("button", { name: /Robin Lee @robin/ }).click();
+  await page.getByRole("button", { name: "Center on Robin Lee" }).click();
+  await expect(page.getByText("No visible relationships yet.")).toBeVisible();
+  await expect(relationships).toHaveCount(0);
 });
 
 test("the map offers zoom and fits again on a narrow screen", async ({
