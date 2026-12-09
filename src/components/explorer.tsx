@@ -20,6 +20,14 @@ import { Button } from "./ui/button";
 import { NetworkMap } from "./map";
 import { ProfileAvatar } from "./profile-avatar";
 import {
+  RelationshipLabel,
+  RelationshipTypeLegend,
+} from "./relationship-types";
+import {
+  mixedRelationshipType,
+  relationshipLine,
+} from "@/lib/relationship-types";
+import {
   between,
   resolveShortestPath,
   type Graph,
@@ -476,9 +484,7 @@ export function Explorer({
                       <li key={id}>
                         {profileButton(id)}
                         {pathLinks[index] && (
-                          <span className="relationship-label">
-                            {pathLinks[index].labels.join(", ")}
-                          </span>
+                          <RelationshipLabel link={pathLinks[index]} />
                         )}
                       </li>
                     ))}
@@ -492,19 +498,22 @@ export function Explorer({
             >
               <div id={relationshipsId}>
                 <h3>Visible relationships</h3>
+                <RelationshipTypeLegend
+                  showMixed={links.some(
+                    (link) => relationshipLine(link) === mixedRelationshipType,
+                  )}
+                />
                 {visibleRelationships.length ? (
                   <ul
                     className="relationship-list"
                     role="list"
                     aria-label="Visible relationships"
                   >
-                    {visibleRelationships.map(({ a, b, labels }) => (
-                      <li key={JSON.stringify([a, b])}>
-                        {profileButton(a)}
-                        <span className="relationship-label">
-                          {labels.join(", ")}
-                        </span>
-                        {profileButton(b)}
+                    {visibleRelationships.map((link) => (
+                      <li key={JSON.stringify([link.a, link.b])}>
+                        {profileButton(link.a)}
+                        <RelationshipLabel link={link} />
+                        {profileButton(link.b)}
                       </li>
                     ))}
                   </ul>

@@ -307,6 +307,7 @@ test("accepting a received request adds its label to the live graph", async ({
     .getByRole("button", { name: "Relationship requests, 1 received" })
     .click();
   const inbox = page.getByRole("dialog", { name: "Relationship requests" });
+  await expect(inbox.getByText("Work", { exact: true })).toBeVisible();
   await inbox
     .getByRole("button", { name: "Accept Volunteers from Sam Ortiz @sam" })
     .click();
@@ -319,4 +320,52 @@ test("accepting a received request adds its label to the live graph", async ({
   await expect(
     page.getByRole("list", { name: "Visible relationships" }),
   ).toContainText("Volunteers");
+});
+
+test("shows configured link types and keeps mixed descriptions on one hop", async ({
+  page,
+}) => {
+  await page.goto(fixtureUrl.href);
+  await page.getByRole("button", { name: "Add a person" }).click();
+  const create = page.getByRole("dialog", { name: "Add a person" });
+  await create
+    .getByRole("textbox", { name: "Display name" })
+    .fill("Taylor Morgan");
+  await create
+    .getByRole("textbox", { name: "Relationship to you" })
+    .fill("Cousins");
+  await create
+    .getByRole("combobox", { name: "Relationship type" })
+    .selectOption("family");
+  await create.getByRole("button", { name: "Add person" }).click();
+
+  const selection = page.getByRole("group", { name: "Selected profile" });
+  await selection.getByRole("button", { name: "Add relationship" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add relationship" });
+  await dialog
+    .getByRole("textbox", { name: "How you know each other" })
+    .fill("Colleagues");
+  await dialog
+    .getByRole("combobox", { name: "Relationship type" })
+    .selectOption("work");
+  await dialog.getByRole("button", { name: "Add relationship" }).click();
+  await dialog.getByRole("button", { name: "Done" }).click();
+
+  await selection
+    .getByRole("button", { name: "Trace path to Taylor Morgan" })
+    .click();
+  const steps = page.getByRole("button", { name: "1 degree of separation" });
+  await steps.click();
+  const path = page.getByRole("list", { name: "People on this path" });
+  await expect(path.getByText("Family", { exact: true })).toBeVisible();
+  await expect(path.getByText("Work", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "View relationships" }).click();
+  await page.getByText("Link types", { exact: true }).click();
+  const legend = page.locator(".relationship-type-legend");
+  await expect(legend.getByText("Mixed types", { exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole("list", { name: "Visible relationships" })
+      .getByRole("listitem"),
+  ).toHaveCount(1);
 });

@@ -4,6 +4,11 @@ import { Dialog } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
 import { relationshipLabelLimit, type Person } from "@/lib/graph";
 import type { Id } from "../../convex/_generated/dataModel";
+import {
+  RelationshipTypeName,
+  RelationshipTypeSelect,
+} from "./relationship-types";
+import { generalRelationshipType } from "@/lib/relationship-types";
 import { Button } from "./ui/button";
 
 function errorMessage(error: unknown, fallback: string) {
@@ -19,10 +24,11 @@ export function AddRelationshipDialog({
 }: {
   person: Person;
   note?: string;
-  onAdd: (label: string) => Promise<"added" | "requested">;
+  onAdd: (label: string, typeId: string) => Promise<"added" | "requested">;
 }) {
   const [open, setOpen] = useState(false);
   const [label, setLabel] = useState("");
+  const [typeId, setTypeId] = useState<string>(generalRelationshipType.id);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<"added" | "requested">();
@@ -36,6 +42,7 @@ export function AddRelationshipDialog({
         setOpen(next);
         if (!next) {
           setLabel("");
+          setTypeId(generalRelationshipType.id);
           setError("");
           setResult(undefined);
         }
@@ -89,7 +96,7 @@ export function AddRelationshipDialog({
                 setPending(true);
                 setError("");
                 try {
-                  setResult(await onAdd(label.trim()));
+                  setResult(await onAdd(label.trim(), typeId));
                 } catch (err) {
                   setError(
                     errorMessage(
@@ -113,6 +120,11 @@ export function AddRelationshipDialog({
                   placeholder="e.g. Former classmates"
                 />
               </label>
+              <RelationshipTypeSelect
+                value={typeId}
+                onChange={setTypeId}
+                disabled={pending}
+              />
               {error && <p role="alert">{error}</p>}
               <div className="graph-dialog-actions">
                 <Dialog.Close asChild>
@@ -141,6 +153,7 @@ type RelationshipRequest = {
   name: string;
   handle?: string;
   label: string;
+  typeId?: string;
 };
 type Response = "accept" | "decline" | "withdraw";
 
@@ -231,7 +244,7 @@ export function RelationshipRequestsDialog({
             <h3>Received</h3>
             {received.length ? (
               <ul>
-                {received.map(({ id, name, handle, label }) => (
+                {received.map(({ id, name, handle, label, typeId }) => (
                   <li key={id}>
                     <strong>{name}</strong>
                     {handle && (
@@ -241,6 +254,7 @@ export function RelationshipRequestsDialog({
                       </>
                     )}
                     <p>{label}</p>
+                    <RelationshipTypeName typeId={typeId} />
                     <div className="graph-dialog-actions">
                       <Button
                         type="button"
@@ -271,7 +285,7 @@ export function RelationshipRequestsDialog({
             <h3>Sent</h3>
             {sent.length ? (
               <ul>
-                {sent.map(({ id, name, handle, label }) => (
+                {sent.map(({ id, name, handle, label, typeId }) => (
                   <li key={id}>
                     <strong>{name}</strong>
                     {handle && (
@@ -281,6 +295,7 @@ export function RelationshipRequestsDialog({
                       </>
                     )}
                     <p>{label}</p>
+                    <RelationshipTypeName typeId={typeId} />
                     <div className="graph-dialog-actions">
                       <Button
                         type="button"

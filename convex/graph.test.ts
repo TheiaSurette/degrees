@@ -160,6 +160,7 @@ describe("accountless profiles", () => {
     const neighbor = await caller.mutation(api.graph.addAccountlessProfile, {
       name: " Taylor Morgan ",
       relationship: " Neighbors ",
+      typeId: "friendship",
     });
     const classmate = await caller.mutation(api.graph.addAccountlessProfile, {
       name: "Taylor Morgan",
@@ -179,12 +180,17 @@ describe("accountless profiles", () => {
     ]);
     expect(graph?.viewer).toBe(viewer);
     expect(
-      graph?.links.map(({ a, b, labels }) => ({
+      graph?.links.map(({ a, b, labels, labelTypes }) => ({
         endpoints: [a, b].sort(),
         labels,
+        labelTypes,
       })),
     ).toEqual([
-      { endpoints: [viewer, neighbor].sort(), labels: ["Neighbors"] },
+      {
+        endpoints: [viewer, neighbor].sort(),
+        labels: ["Neighbors"],
+        labelTypes: [{ label: "Neighbors", typeId: "friendship" }],
+      },
       { endpoints: [viewer, classmate].sort(), labels: ["Classmates"] },
     ]);
   });
@@ -239,6 +245,7 @@ describe("adding relationships to existing people", () => {
       sam.caller.mutation(api.graph.addRelationship, {
         person,
         label: "  Former classmates  ",
+        typeId: "friendship",
       }),
     ).resolves.toBe("added");
     await expect(
@@ -259,6 +266,7 @@ describe("adding relationships to existing people", () => {
       a,
       b,
       labels: ["Neighbors", "Former classmates"],
+      labelTypes: [{ label: "Former classmates", typeId: "friendship" }],
     });
     expect(graph?.links).toContainEqual({
       a: [sam.id, other].sort()[0],
@@ -276,6 +284,7 @@ describe("adding relationships to existing people", () => {
       sam.caller.mutation(api.graph.addRelationship, {
         person: alex.id,
         label,
+        typeId: "friendship",
       });
     await expect(propose("Choir friends")).resolves.toBe("requested");
     await expect(propose("choir FRIENDS")).rejects.toThrow(
@@ -289,10 +298,21 @@ describe("adding relationships to existing people", () => {
     ).rejects.toThrow("already in Relationship requests");
     const inbox = await alex.caller.query(api.graph.relationshipRequests);
     const [request] = inbox.received;
-    expect(request).toMatchObject({ person: sam.id, label: "Choir friends" });
+    expect(request).toMatchObject({
+      person: sam.id,
+      label: "Choir friends",
+      typeId: "friendship",
+    });
     expect(await sam.caller.query(api.graph.relationshipRequests)).toEqual({
       received: [],
-      sent: [{ id: request.id, person: alex.id, label: "Choir friends" }],
+      sent: [
+        {
+          id: request.id,
+          person: alex.id,
+          label: "Choir friends",
+          typeId: "friendship",
+        },
+      ],
     });
     expect(await maya.caller.query(api.graph.relationshipRequests)).toEqual({
       received: [],
@@ -317,7 +337,12 @@ describe("adding relationships to existing people", () => {
     });
     const [a, b] = [alex.id, sam.id].sort();
     expect((await alex.caller.query(api.graph.snapshot))?.links).toEqual([
-      { a, b, labels: ["Choir friends"] },
+      {
+        a,
+        b,
+        labels: ["Choir friends"],
+        labelTypes: [{ label: "Choir friends", typeId: "friendship" }],
+      },
     ]);
 
     for (const [label, response] of [
@@ -338,7 +363,12 @@ describe("adding relationships to existing people", () => {
       sent: [],
     });
     expect((await alex.caller.query(api.graph.snapshot))?.links).toEqual([
-      { a, b, labels: ["Choir friends"] },
+      {
+        a,
+        b,
+        labels: ["Choir friends"],
+        labelTypes: [{ label: "Choir friends", typeId: "friendship" }],
+      },
     ]);
   });
 
@@ -365,6 +395,13 @@ describe("adding relationships to existing people", () => {
         label: " ",
       }),
     ).rejects.toThrow("Enter a relationship");
+    await expect(
+      sam.caller.mutation(api.graph.addRelationship, {
+        person: alex.id,
+        label: "Neighbors",
+        typeId: "unknown-type",
+      }),
+    ).rejects.toThrow("Choose a relationship type");
     expect(await alex.caller.query(api.graph.relationshipRequests)).toEqual({
       received: [],
       sent: [],

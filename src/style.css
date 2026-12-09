@@ -764,3 +764,73 @@ p {
 .relationship-requests li .graph-dialog-actions {
   margin-top: 6px;
 }
+
+.relationship-type-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+.relationship-type-field select {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid #879e94;
+  border-radius: 8px;
+  background: #fff;
+  font-weight: 400;
+  appearance: auto;
+}
+.relationship-type-field select:focus-visible,
+.relationship-type-legend summary:focus-visible {
+  outline: 3px solid var(--color-ring);
+  outline-offset: 2px;
+}
+.relationship-swatch {
+  display: inline-block;
+  flex: none;
+  width: 28px;
+  height: 2px;
+  forced-color-adjust: none;
+}
+.relationship-type-name,
+.relationship-type-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.relationship-type-name {
+  justify-content: center;
+}
+.relationship-requests .relationship-type-name {
+  justify-content: start;
+  margin-top: 3px;
+}
+.relationship-descriptions {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.relationship-type-legend {
+  margin-block: 5px 9px;
+  font-size: 12px;
+}
+.relationship-type-legend summary {
+  color: #22564d;
+  cursor: pointer;
+  width: fit-content;
+  padding-block: 6px;
+}
+.relationship-type-legend ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 15px;
+  margin-block: 3px 8px;
+}
+@media (forced-colors: active) {
+  .relationship-swatch {
+    outline: 1px solid CanvasText;
+    outline-offset: 1px;
+  }
+}

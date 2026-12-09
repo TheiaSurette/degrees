@@ -10,6 +10,8 @@ Members can add an accountless profile with a display name. Accountless profiles
 
 Members can explore the full graph. For relationships between members, either endpoint can propose a free-text description of their relationship. The other endpoint must approve it before it appears on the map. A pair can share several descriptions and either endpoint can remove the relationship.
 
+Members can categorize each description using the community’s relationship types. Each type has a name, color, and line pattern. A link with descriptions of several types uses the mixed line style and still counts as one degree. Earlier descriptions without a type use General.
+
 Requests are handled in the app. Recipients see the sender and exact proposed label and can accept or decline. Senders can review and withdraw outgoing proposals. Each label is approved separately. A new proposal leaves previously accepted labels in place. Either endpoint can remove one label or the entire relationship. Removing the last accepted label removes the link and changes any shortest paths that depended on it.
 
 ## Exploration

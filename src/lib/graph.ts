@@ -6,7 +6,12 @@ export type Person = {
 };
 export const profileNameLimit = 80;
 export const relationshipLabelLimit = 120;
-export type Link = { a: string; b: string; labels: string[] };
+export type Link = {
+  a: string;
+  b: string;
+  labels: string[];
+  labelTypes?: { label: string; typeId: string }[];
+};
 export type Graph = { people: Person[]; links: Link[]; viewer: string };
 export function neighborhood(origin: string, links: Link[]) {
   const ids = new Set([origin]);

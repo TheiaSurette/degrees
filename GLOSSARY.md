@@ -28,6 +28,10 @@ A member’s request for another member to confirm a description of how the two 
 
 A direct link between two profiles with one or more free-text descriptions that read the same in either direction. Member-to-member descriptions require both members’ approval. Each pair counts as one link regardless of how many descriptions they share.
 
+**Relationship type**
+
+A community-defined category for a relationship description. A pair can share descriptions of different types and still have one relationship.
+
 **Degrees of separation**
 
 The number of relationships in a shortest path between two profiles. Two people connected through one intermediary are two degrees apart.
