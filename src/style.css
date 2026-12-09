@@ -588,6 +588,13 @@ p {
 @media (max-width: 760px) and (min-height: 701px) {
   .atlas[data-itinerary-open="true"] .map-viewport {
     --map-clear-height: 30%;
-    --map-center-y: 43%;
+    --map-center-y: 40%;
+  }
+}
+
+@media (max-width: 760px) and (max-height: 700px) {
+  .atlas[data-itinerary-open="true"] .map-viewport {
+    --map-clear-height: 23%;
+    --map-center-y: 37%;
   }
 }

@@ -405,6 +405,7 @@ export function Explorer({
                   <ol
                     id={itineraryId}
                     className="itinerary"
+                    role="list"
                     aria-label="People on this path"
                     hidden={!itineraryOpen}
                   >
