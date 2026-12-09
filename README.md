@@ -26,6 +26,8 @@ Run `./scripts/map-snapshots.sh` with Docker to check the six map images in the 
 
 Import your fork into Vercel as a Vite project. Set `CONVEX_DEPLOY_KEY` for the matching Convex environment. Set `VITE_CONVEX_SITE_URL` to that deployment’s HTTP actions origin. Configure the backend settings above for the deployed frontend origin. The repository build command deploys Convex and injects `VITE_CONVEX_URL` into the Vite build. Configure preview environments with their own matching backend URLs, secrets, and trusted frontend origin. See the [Convex hosting guide](https://docs.convex.dev/production/hosting/vercel).
 
+To smoke-test email delivery on a configured deployment, open **Member sign-in** in a signed-out browser session. Enter an email address authorized for the test and choose **Send code**. Verify that the browser confirms the request and focuses **Email code**, then confirm that the recipient receives a code.
+
 [Contributing](CONTRIBUTING.md) · [Domain glossary](GLOSSARY.md) · [Auth decision](docs/adr/0001-authentication.md) · [MIT license](LICENSE)
 
 ## Issue tracking
