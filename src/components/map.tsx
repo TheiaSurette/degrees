@@ -1,6 +1,7 @@
 import cytoscape from "cytoscape";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Maximize, Minus, Plus } from "lucide-react";
+import { ProfileAvatar } from "./profile-avatar";
 import { Button } from "./ui/button";
 import { springProgress } from "@/lib/map-motion";
 import { networkGroups } from "@/lib/network-groups";
@@ -102,6 +103,7 @@ export function NetworkMap({
   selected,
   destination,
   path,
+  isDemo,
   children,
 }: {
   people: Person[];
@@ -112,9 +114,11 @@ export function NetworkMap({
   selected?: string;
   destination?: string;
   path?: string[];
+  isDemo: boolean;
   children?: ReactNode;
 }) {
   const host = useRef<HTMLDivElement>(null);
+  const avatarLayer = useRef<HTMLDivElement>(null);
   const core = useRef<cytoscape.Core>(null);
   const fitMap = useRef<() => void>(null);
   const fitCenter = useRef({ x: 0, y: 0 });
@@ -141,6 +145,17 @@ export function NetworkMap({
         : new Map<string, number>(),
     [people, links],
   );
+  const focusedPeople = useMemo(() => {
+    const ids = new Set(path ?? [origin]);
+    if (!path) {
+      for (const { a, b } of links) {
+        if (a === origin) ids.add(b);
+        if (b === origin) ids.add(a);
+      }
+    }
+    if (destination) ids.add(destination);
+    return people.filter(({ id }) => ids.has(id));
+  }, [people, links, origin, destination, path]);
   currentSelection.current = selected;
   select.current = onSelect;
   useEffect(() => {
@@ -162,17 +177,9 @@ export function NetworkMap({
     if (!host.current || !fontReady) return;
     const pathOrder = path && new Map(path.map((id, index) => [id, index]));
     const pathKey = path?.join("\0");
-    const neighborIds = new Set(
-      links.flatMap(({ a, b }) =>
-        a === origin ? [b] : b === origin ? [a] : [],
-      ),
-    );
-    const activeIds = new Set(path ?? [origin, ...neighborIds]);
-    if (destination) activeIds.add(destination);
-    const neighbors = people.filter(
-      (p) => p.id !== origin && activeIds.has(p.id),
-    );
-    const background = people.filter((p) => !activeIds.has(p.id));
+    const activeIds = new Set(focusedPeople.map(({ id }) => id));
+    const neighbors = focusedPeople.filter(({ id }) => id !== origin);
+    const background = people.filter(({ id }) => !activeIds.has(id));
     const denseContext = background.length >= denseContextThreshold;
     const grouped = new Map<number | undefined, Person[]>();
     if (denseContext) {
@@ -258,8 +265,8 @@ export function NetworkMap({
         {
           selector: "node",
           style: {
-            width: 22,
-            height: 22,
+            width: 28,
+            height: 28,
             "background-color": "#a3c6bf",
             "border-color": "#315f5a",
             "border-width": 2,
@@ -310,8 +317,8 @@ export function NetworkMap({
         {
           selector: ".origin",
           style: {
-            width: 34,
-            height: 34,
+            width: 40,
+            height: 40,
             "background-color": community.accent,
             "border-width": 5,
             "border-color": "#b5dbbb",
@@ -322,8 +329,8 @@ export function NetworkMap({
           selector: "node.destination",
           style: {
             shape: "diamond",
-            width: 32,
-            height: 32,
+            width: 36,
+            height: 36,
             "background-color": "#d9eae2",
             "border-color": "#17463a",
             "border-width": 3,
@@ -442,6 +449,25 @@ export function NetworkMap({
     });
     core.current = cy;
     cy.nodes().panify();
+    // Draw the existing HTML avatars over the canvas. The renderer keeps
+    // their position and scale in sync with pan, zoom, and layout animation.
+    const avatars = Array.from(
+      avatarLayer.current?.querySelectorAll<HTMLElement>("[data-avatar-for]") ??
+        [],
+      (element) => ({
+        element,
+        node: cy.getElementById(element.dataset.avatarFor ?? ""),
+      }),
+    );
+    function positionAvatars() {
+      for (const { element, node } of avatars) {
+        const { x, y } = node.renderedPosition();
+        const size = node.renderedWidth() * 0.86;
+        element.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+        element.style.setProperty("--node-avatar-size", `${size}px`);
+      }
+    }
+    cy.on("render", positionAvatars);
     const contextNodes = denseContext ? cy.nodes(".dense-context-node") : null;
     let contextLabelsVisible = false;
     function syncControls() {
@@ -651,6 +677,7 @@ export function NetworkMap({
         morphFrame = requestAnimationFrame(morph);
       }
     }
+    positionAvatars();
     let observedWidth = cy.width();
     let observedHeight = cy.height();
     let guideHeight = layoutGuide.current?.clientHeight;
@@ -691,6 +718,7 @@ export function NetworkMap({
         },
       };
       observer.disconnect();
+      cy.off("render", positionAvatars);
       cancelAnimationFrame(morphFrame);
       core.current = null;
       fitMap.current = null;
@@ -705,6 +733,7 @@ export function NetworkMap({
     path,
     fontReady,
     groups,
+    focusedPeople,
   ]);
 
   useEffect(() => {
@@ -732,6 +761,18 @@ export function NetworkMap({
           aria-label={`Relationship map. ${people.length} people. ${people.some(({ handle }) => handle === undefined) ? "Dashed nodes represent people without an account. " : ""}Select people with Find a person or use the relationship text beside the map.`}
           ref={host}
         />
+        <div ref={avatarLayer} className="map-avatar-layer" aria-hidden="true">
+          {focusedPeople.map((person) => (
+            <div
+              key={person.id}
+              className="map-node-avatar"
+              data-avatar-for={person.id}
+              data-destination={person.id === destination ? "" : undefined}
+            >
+              <ProfileAvatar person={person} isDemo={isDemo} />
+            </div>
+          ))}
+        </div>
         <div
           className="map-layout-guide"
           ref={layoutGuide}

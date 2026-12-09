@@ -377,6 +377,35 @@ p {
   touch-action: none;
   cursor: grab;
 }
+.map-avatar-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.map-node-avatar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--node-avatar-size, 0px);
+  height: var(--node-avatar-size, 0px);
+  translate: -50% -50%;
+}
+.map-node-avatar > .avatar {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  font-size: calc(var(--node-avatar-size, 0px) * 0.4);
+}
+.map-node-avatar > .avatar[data-accountless] {
+  border: 0;
+  border-radius: 24%;
+}
+.map-node-avatar[data-destination] > .avatar {
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
 .atlas .network-map:active {
   cursor: grabbing;
 }
