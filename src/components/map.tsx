@@ -35,6 +35,12 @@ export function NetworkMap({
   const core = useRef<cytoscape.Core>(null);
   const fitMap = useRef<() => void>(null);
   const fittedZoom = useRef(1);
+  const camera = useRef<{
+    origin: string;
+    destination?: string;
+    magnification: number;
+    offset: cytoscape.Position;
+  }>(null);
   const [fontReady, setFontReady] = useState(false);
   const [magnification, setMagnification] = useState(1);
   const magnified = magnification > 1;
@@ -246,6 +252,20 @@ export function NetworkMap({
     };
     fitMap.current = fit;
     fit();
+    const previous = camera.current;
+    if (
+      previous?.origin === origin &&
+      previous.destination === destination &&
+      previous.magnification > 1
+    ) {
+      cy.zoom(fittedZoom.current * previous.magnification);
+      cy.pan({
+        x: cy.width() / 2 + previous.offset.x,
+        y: cy.height() / 2 + previous.offset.y,
+      });
+      cy.userPanningEnabled(true);
+      setMagnification(previous.magnification);
+    }
     let observedWidth = cy.width();
     let observedHeight = cy.height();
     const observer = new ResizeObserver(() => {
@@ -258,6 +278,15 @@ export function NetworkMap({
     });
     observer.observe(host.current);
     return () => {
+      camera.current = {
+        origin,
+        destination,
+        magnification: cy.zoom() / fittedZoom.current,
+        offset: {
+          x: cy.pan().x - cy.width() / 2,
+          y: cy.pan().y - cy.height() / 2,
+        },
+      };
       observer.disconnect();
       core.current = null;
       fitMap.current = null;
