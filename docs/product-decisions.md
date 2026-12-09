@@ -6,7 +6,7 @@ One invite-only graph is shared by its members. Members create their own profile
 
 Reserve the first invitation for an email address configured at setup. For subsequent invitations, the inviting member enters the recipient’s email and shares a single-use link. The invitation expires after seven days and the inviter can revoke it before redemption. Redemption requires the invited email to be verified with a one-time code. On first entry, the member chooses a display name and unique handle. Returning members sign in with the same email.
 
-Members can add an accountless profile with a display name. Accountless profiles have no handle and can share a display name with other profiles. When adding someone, a member can include a description of their own relationship to that person. This creates the profile and relationship together.
+Members can add an accountless profile with a display name. Accountless profiles have no handle and can share a display name with other profiles. A member can describe their own relationship to an accountless person when adding the profile or later from that person’s card. These descriptions appear immediately.
 
 Members can explore the full graph. For relationships between members, either endpoint can propose a free-text description of their relationship. The other endpoint must approve it before it appears on the map. A pair can share several descriptions and either endpoint can remove the relationship.
 
@@ -16,6 +16,6 @@ Requests are handled in the app. Recipients see the sender and exact proposed la
 
 Open on the viewing member and their direct neighbors. Show all accepted relationships among the visible people. Search all profiles by display name and member profiles by unique handle. Keep email addresses off the map.
 
-Selecting a person offers two actions. Centering the map on them clears the destination and shows their neighborhood. Showing a path keeps the current origin and makes the selected person the destination. Back to me returns to the viewing member's neighborhood.
+Selecting a person offers Center and Trace path. A member can also add a description of their relationship to another profile from its card. Centering the map on them clears the destination and shows their neighborhood. Showing a path keeps the current origin and makes the selected person the destination. Back to me returns to the viewing member's neighborhood.
 
 Show one shortest path at a time, with each relationship labeled. Let members cycle through equally short paths. Show “No connection yet” when no path exists.

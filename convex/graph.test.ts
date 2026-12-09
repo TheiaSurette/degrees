@@ -14,14 +14,17 @@ function setup() {
   return { t, betterAuth };
 }
 
-async function signIn({ t, betterAuth }: ReturnType<typeof setup>) {
+async function signIn(
+  { t, betterAuth }: ReturnType<typeof setup>,
+  handle = "sam",
+) {
   const now = Date.now();
   const { _id: authUserId } = await t.mutation(betterAuth.adapter.create, {
     input: {
       model: "user",
       data: {
         name: "Sam Ortiz",
-        email: "sam@example.test",
+        email: `${handle}@example.test`,
         emailVerified: true,
         createdAt: now,
         updatedAt: now,
@@ -33,7 +36,7 @@ async function signIn({ t, betterAuth }: ReturnType<typeof setup>) {
       model: "session",
       data: {
         userId: authUserId,
-        token: "fictional-session",
+        token: `fictional-session-${handle}`,
         expiresAt: now + 60 * 60 * 1000,
         createdAt: now,
         updatedAt: now,
@@ -205,6 +208,166 @@ describe("accountless profiles", () => {
       viewer,
       people: [{ id: viewer, name: "Sam Ortiz", handle: "sam" }],
       links: [],
+    });
+  });
+});
+
+describe("adding relationships to existing people", () => {
+  async function join(fixture: ReturnType<typeof setup>, handle: string) {
+    const { authUserId, caller } = await signIn(fixture, handle);
+    const id = await fixture.t.run(({ db }) =>
+      db.insert("profiles", { authUserId, name: handle, handle }),
+    );
+    return { caller, id };
+  }
+
+  it("adds a label to a legacy reversed edge with an accountless profile", async () => {
+    const fixture = setup();
+    const sam = await join(fixture, "sam");
+    const person = await sam.caller.mutation(api.graph.addAccountlessProfile, {
+      name: "Taylor Morgan",
+    });
+    const other = await sam.caller.mutation(api.graph.addAccountlessProfile, {
+      name: "Taylor Morgan",
+    });
+    const [b, a] = [sam.id, person].sort();
+    await fixture.t.run(({ db }) =>
+      db.insert("relationships", { a, b, labels: ["Neighbors"] }),
+    );
+
+    await expect(
+      sam.caller.mutation(api.graph.addRelationship, {
+        person,
+        label: "  Former classmates  ",
+      }),
+    ).resolves.toBe("added");
+    await expect(
+      sam.caller.mutation(api.graph.addRelationship, {
+        person,
+        label: "former CLASSMATES",
+      }),
+    ).rejects.toThrow("already has that description");
+    await expect(
+      sam.caller.mutation(api.graph.addRelationship, {
+        person: other,
+        label: "Bandmates",
+      }),
+    ).resolves.toBe("added");
+    const graph = await sam.caller.query(api.graph.snapshot);
+    expect(graph?.links).toHaveLength(2);
+    expect(graph?.links).toContainEqual({
+      a,
+      b,
+      labels: ["Neighbors", "Former classmates"],
+    });
+    expect(graph?.links).toContainEqual({
+      a: [sam.id, other].sort()[0],
+      b: [sam.id, other].sort()[1],
+      labels: ["Bandmates"],
+    });
+  });
+
+  it("keeps requests private and out of the graph until the recipient accepts", async () => {
+    const fixture = setup();
+    const sam = await join(fixture, "sam");
+    const alex = await join(fixture, "alex");
+    const maya = await join(fixture, "maya");
+    const propose = (label: string) =>
+      sam.caller.mutation(api.graph.addRelationship, {
+        person: alex.id,
+        label,
+      });
+    await expect(propose("Choir friends")).resolves.toBe("requested");
+    await expect(propose("choir FRIENDS")).rejects.toThrow(
+      "already in Relationship requests",
+    );
+    await expect(
+      alex.caller.mutation(api.graph.addRelationship, {
+        person: sam.id,
+        label: "Choir friends",
+      }),
+    ).rejects.toThrow("already in Relationship requests");
+    const inbox = await alex.caller.query(api.graph.relationshipRequests);
+    const [request] = inbox.received;
+    expect(request).toMatchObject({ person: sam.id, label: "Choir friends" });
+    expect(await sam.caller.query(api.graph.relationshipRequests)).toEqual({
+      received: [],
+      sent: [{ id: request.id, person: alex.id, label: "Choir friends" }],
+    });
+    expect(await maya.caller.query(api.graph.relationshipRequests)).toEqual({
+      received: [],
+      sent: [],
+    });
+    expect((await alex.caller.query(api.graph.snapshot))?.links).toEqual([]);
+    await expect(
+      sam.caller.mutation(api.graph.respondToRelationshipRequest, {
+        request: request.id,
+        response: "accept",
+      }),
+    ).rejects.toThrow("no longer available");
+    await expect(
+      maya.caller.mutation(api.graph.respondToRelationshipRequest, {
+        request: request.id,
+        response: "decline",
+      }),
+    ).rejects.toThrow("no longer available");
+    await alex.caller.mutation(api.graph.respondToRelationshipRequest, {
+      request: request.id,
+      response: "accept",
+    });
+    const [a, b] = [alex.id, sam.id].sort();
+    expect((await alex.caller.query(api.graph.snapshot))?.links).toEqual([
+      { a, b, labels: ["Choir friends"] },
+    ]);
+
+    for (const [label, response] of [
+      ["Neighbors", "decline"],
+      ["Classmates", "withdraw"],
+    ] as const) {
+      await propose(label);
+      const { received } = await alex.caller.query(
+        api.graph.relationshipRequests,
+      );
+      await (response === "decline" ? alex.caller : sam.caller).mutation(
+        api.graph.respondToRelationshipRequest,
+        { request: received[0].id, response },
+      );
+    }
+    expect(await alex.caller.query(api.graph.relationshipRequests)).toEqual({
+      received: [],
+      sent: [],
+    });
+    expect((await alex.caller.query(api.graph.snapshot))?.links).toEqual([
+      { a, b, labels: ["Choir friends"] },
+    ]);
+  });
+
+  it("requires membership, validates the label, and rejects self-links", async () => {
+    const fixture = setup();
+    const sam = await join(fixture, "sam");
+    const { caller } = await signIn(fixture, "visitor");
+    await expect(
+      caller.mutation(api.graph.addRelationship, {
+        person: sam.id,
+        label: "Classmates",
+      }),
+    ).rejects.toThrow("Only members can add relationships");
+    await expect(
+      sam.caller.mutation(api.graph.addRelationship, {
+        person: sam.id,
+        label: "Classmates",
+      }),
+    ).rejects.toThrow("Choose someone else");
+    const alex = await join(fixture, "alex");
+    await expect(
+      sam.caller.mutation(api.graph.addRelationship, {
+        person: alex.id,
+        label: " ",
+      }),
+    ).rejects.toThrow("Enter a relationship");
+    expect(await alex.caller.query(api.graph.relationshipRequests)).toEqual({
+      received: [],
+      sent: [],
     });
   });
 });

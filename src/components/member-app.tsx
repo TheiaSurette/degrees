@@ -11,14 +11,50 @@ import { authClient } from "@/lib/auth-client";
 import { api } from "../../convex/_generated/api";
 import { AddPersonDialog } from "./add-person-dialog";
 import { Explorer } from "./explorer";
+import {
+  AddRelationshipDialog,
+  RelationshipRequestsDialog,
+} from "./relationship-controls";
 import { Button } from "./ui/button";
 const url = import.meta.env.VITE_CONVEX_URL;
 const client = url ? new ConvexReactClient(url) : null;
 function MemberGraph() {
   const graph = useQuery(api.graph.snapshot);
   const addPerson = useMutation(api.graph.addAccountlessProfile);
+  const addRelationship = useMutation(api.graph.addRelationship);
+  const respond = useMutation(api.graph.respondToRelationshipRequest);
+  const requests = useQuery(
+    api.graph.relationshipRequests,
+    graph ? {} : "skip",
+  );
   if (graph === undefined) return <main>Loading graph…</main>;
-  return graph ? (
+  if (!graph) {
+    return (
+      <main>
+        <h1>Invitation required</h1>
+        <p>
+          Your email is verified. Access requires a member profile in this
+          community.
+        </p>
+      </main>
+    );
+  }
+
+  const people = new Map<string, (typeof graph.people)[number]>(
+    graph.people.map((person) => [person.id, person]),
+  );
+  function describeRequests(items: NonNullable<typeof requests>["received"]) {
+    return items.map(({ person, ...request }) => {
+      const profile = people.get(person);
+      return {
+        ...request,
+        name: profile?.name ?? "Unavailable profile",
+        handle: profile?.handle,
+      };
+    });
+  }
+
+  return (
     <Explorer
       graph={graph}
       renderAddPerson={(select) => (
@@ -28,15 +64,29 @@ function MemberGraph() {
           }}
         />
       )}
+      renderAddRelationship={(profile, note) => {
+        const person = people.get(profile.id);
+        return (
+          person && (
+            <AddRelationshipDialog
+              key={person.id}
+              person={person}
+              note={note}
+              onAdd={(label) => addRelationship({ person: person.id, label })}
+            />
+          )
+        );
+      }}
+      peopleActions={
+        requests && (
+          <RelationshipRequestsDialog
+            received={describeRequests(requests.received)}
+            sent={describeRequests(requests.sent)}
+            onRespond={(request, response) => respond({ request, response })}
+          />
+        )
+      }
     />
-  ) : (
-    <main>
-      <h1>Invitation required</h1>
-      <p>
-        Your email is verified. Access requires a member profile in this
-        community.
-      </p>
-    </main>
   );
 }
 function Session() {
