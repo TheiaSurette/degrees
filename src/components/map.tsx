@@ -9,6 +9,7 @@ import {
 import { Maximize, Minus, Plus } from "lucide-react";
 import { Button } from "./ui/button";
 
+const mapFontFamily = '"DM Sans Variable", sans-serif';
 const maxMagnification = 3;
 const zoomStep = 1.4;
 import type { Person, Link } from "@/lib/graph";
@@ -34,6 +35,7 @@ export function NetworkMap({
   const core = useRef<cytoscape.Core>(null);
   const fitMap = useRef<() => void>(null);
   const fittedZoom = useRef(1);
+  const [fontReady, setFontReady] = useState(false);
   const [magnification, setMagnification] = useState(1);
   const magnified = magnification > 1;
   const select = useRef(onSelect);
@@ -41,7 +43,22 @@ export function NetworkMap({
   currentSelection.current = selected;
   select.current = onSelect;
   useEffect(() => {
-    if (!host.current) return;
+    let mounted = true;
+    const beginRendering = () => {
+      if (mounted) setFontReady(true);
+    };
+    // Cytoscape caches its initial text measurements. Wait for the face
+    // before the first render so fallback metrics never reach the canvas.
+    void document.fonts
+      .load('600 15px "DM Sans Variable"')
+      .then(beginRendering, beginRendering);
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!host.current || !fontReady) return;
     const neighbors = people.filter((p) => p.id !== origin);
     const angles = new Map(
       neighbors.map((p, index) => [
@@ -102,7 +119,7 @@ export function NetworkMap({
             "border-color": "#315f5a",
             "border-width": 2,
             label: "data(label)",
-            "font-family": "DM Sans Variable, sans-serif",
+            "font-family": mapFontFamily,
             "font-size": 15,
             "font-weight": 600,
             color: "#1c3643",
@@ -157,7 +174,7 @@ export function NetworkMap({
             width: 1.75,
             "line-color": "#5b756c",
             label: "data(label)",
-            "font-family": "DM Sans Variable, sans-serif",
+            "font-family": mapFontFamily,
             "font-size": 12,
             color: "#455c55",
             "text-background-color": "#f4f8f6",
@@ -246,7 +263,7 @@ export function NetworkMap({
       fitMap.current = null;
       cy.destroy();
     };
-  }, [people, links, origin, destination]);
+  }, [people, links, origin, destination, fontReady]);
 
   useEffect(() => {
     core.current?.nodes().forEach((node) => {
