@@ -65,6 +65,9 @@ test("unrelated edits and label changes preserve the chosen path quietly", async
   page,
 }) => {
   await choosePathThroughAlex(page);
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  const fit = page.getByRole("button", { name: "Fit map" });
+  await expect(fit).toBeEnabled();
   const details = page.locator(".details");
   const status = page.getByRole("status", { name: "Path feedback" });
   const announcement = await status.textContent();
@@ -72,6 +75,7 @@ test("unrelated edits and label changes preserve the chosen path quietly", async
   await updateGraph(page, withoutBookClub);
   await expect(details).toContainText("Alex Morgan");
   await expect(status).toHaveText(announcement!);
+  await expect(fit).toBeEnabled();
 
   const map = page.getByRole("img", { name: /Relationship map/ });
   const previousMap = await map.screenshot();
@@ -89,6 +93,7 @@ test("unrelated edits and label changes preserve the chosen path quietly", async
     page.getByRole("heading", { name: "2 degrees of separation" }),
   ).toBeVisible();
   await expect(status).toHaveText(announcement!);
+  await expect(fit).toBeEnabled();
   await expect
     .poll(async () => (await map.screenshot()).equals(previousMap))
     .toBe(false);

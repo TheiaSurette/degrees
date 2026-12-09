@@ -116,14 +116,25 @@ test("touch scrolling at fit and panning when zoomed remain separate", async ({
     const box = (await map.boundingBox())!;
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
-    await client.send("Input.synthesizeScrollGesture", {
-      x,
-      y,
-      yDistance: distance,
-      gestureSourceType: "touch",
-      preventFling: true,
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x, y }],
+    });
+    for (let step = 1; step <= 6; step++) {
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x, y: y + (distance * step) / 6 }],
+      });
+    }
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchCancel",
+      touchPoints: [],
     });
   };
+  // Give the page scroll room even when fonts and padding fit at this height.
+  await page.getByRole("button", { name: "View relationships" }).click();
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
   await swipe(-90);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
 
