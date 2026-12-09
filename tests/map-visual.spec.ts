@@ -13,6 +13,7 @@ async function openMap(page: Page) {
 }
 
 async function expectRenderedMap(map: Locator, name: string) {
+  await map.page().mouse.move(0, 0);
   await map.evaluate(async () => {
     await document.fonts.ready;
     await new Promise<void>((resolve) => {

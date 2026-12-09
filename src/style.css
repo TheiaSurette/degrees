@@ -632,7 +632,7 @@ p {
 @media (max-width: 760px) and (min-height: 701px) {
   .atlas[data-itinerary-open="true"] .map-viewport {
     --map-clear-height: 30%;
-    --map-center-y: 40%;
+    --map-center-y: 39%;
   }
 }
 
