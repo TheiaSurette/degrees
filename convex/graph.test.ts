@@ -125,3 +125,86 @@ describe("graph snapshot access", () => {
     expect(graph?.people).toHaveLength(4);
   });
 });
+
+describe("accountless profiles", () => {
+  it("requires a member profile before adding a person", async () => {
+    const fixture = setup();
+    const { caller } = await signIn(fixture);
+    const args = { name: "Taylor Morgan" };
+
+    await expect(
+      fixture.t.mutation(api.graph.addAccountlessProfile, args),
+    ).rejects.toThrow("Unauthenticated");
+    await expect(
+      caller.mutation(api.graph.addAccountlessProfile, args),
+    ).rejects.toThrow("Only members can add people.");
+    expect(
+      await fixture.t.run(({ db }) => db.query("profiles").collect()),
+    ).toEqual([]);
+  });
+
+  it("creates separate profiles for the same name with independent relationships", async () => {
+    const fixture = setup();
+    const { authUserId, caller } = await signIn(fixture);
+    const viewer = await fixture.t.run(({ db }) =>
+      db.insert("profiles", {
+        authUserId,
+        name: "Taylor Morgan",
+        handle: "taylor",
+      }),
+    );
+
+    const neighbor = await caller.mutation(api.graph.addAccountlessProfile, {
+      name: " Taylor Morgan ",
+      relationship: " Neighbors ",
+    });
+    const classmate = await caller.mutation(api.graph.addAccountlessProfile, {
+      name: "Taylor Morgan",
+      relationship: "Classmates",
+    });
+    const isolated = await caller.mutation(api.graph.addAccountlessProfile, {
+      name: "Taylor Morgan",
+    });
+    expect(new Set([viewer, neighbor, classmate, isolated]).size).toBe(4);
+
+    const graph = await caller.query(api.graph.snapshot);
+    expect(graph?.people).toEqual([
+      { id: viewer, name: "Taylor Morgan", handle: "taylor" },
+      { id: neighbor, name: "Taylor Morgan" },
+      { id: classmate, name: "Taylor Morgan" },
+      { id: isolated, name: "Taylor Morgan" },
+    ]);
+    expect(graph?.viewer).toBe(viewer);
+    expect(
+      graph?.links.map(({ a, b, labels }) => ({
+        endpoints: [a, b].sort(),
+        labels,
+      })),
+    ).toEqual([
+      { endpoints: [viewer, neighbor].sort(), labels: ["Neighbors"] },
+      { endpoints: [viewer, classmate].sort(), labels: ["Classmates"] },
+    ]);
+  });
+
+  it("leaves the graph unchanged when the name or relationship is invalid", async () => {
+    const fixture = setup();
+    const { authUserId, caller } = await signIn(fixture);
+    const viewer = await fixture.t.run(({ db }) =>
+      db.insert("profiles", { authUserId, name: "Sam Ortiz", handle: "sam" }),
+    );
+    await expect(
+      caller.mutation(api.graph.addAccountlessProfile, { name: "  " }),
+    ).rejects.toThrow("Enter a display name");
+    await expect(
+      caller.mutation(api.graph.addAccountlessProfile, {
+        name: "Taylor Morgan",
+        relationship: "a".repeat(121),
+      }),
+    ).rejects.toThrow("Keep the relationship");
+    expect(await caller.query(api.graph.snapshot)).toEqual({
+      viewer,
+      people: [{ id: viewer, name: "Sam Ortiz", handle: "sam" }],
+      links: [],
+    });
+  });
+});

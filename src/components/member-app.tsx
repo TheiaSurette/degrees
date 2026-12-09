@@ -1,18 +1,34 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ConvexReactClient, useConvexAuth, useQuery } from "convex/react";
+import {
+  ConvexReactClient,
+  useConvexAuth,
+  useMutation,
+  useQuery,
+} from "convex/react";
 import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
 import { authClient } from "@/lib/auth-client";
 import { api } from "../../convex/_generated/api";
+import { AddPersonDialog } from "./add-person-dialog";
 import { Explorer } from "./explorer";
 import { Button } from "./ui/button";
 const url = import.meta.env.VITE_CONVEX_URL;
 const client = url ? new ConvexReactClient(url) : null;
 function MemberGraph() {
   const graph = useQuery(api.graph.snapshot);
+  const addPerson = useMutation(api.graph.addAccountlessProfile);
   if (graph === undefined) return <main>Loading graph…</main>;
   return graph ? (
-    <Explorer graph={graph} />
+    <Explorer
+      graph={graph}
+      renderAddPerson={(select) => (
+        <AddPersonDialog
+          onAdd={async (name, relationship) => {
+            select(await addPerson({ name, relationship }));
+          }}
+        />
+      )}
+    />
   ) : (
     <main>
       <h1>Invitation required</h1>

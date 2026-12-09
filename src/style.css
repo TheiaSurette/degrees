@@ -206,6 +206,10 @@ p {
   right: auto;
   bottom: auto;
 }
+.directory-profile-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .directory small {
   display: block;
 }
@@ -658,4 +662,70 @@ p {
   .atlas .map-relationship-tools button {
     padding-inline: 9px;
   }
+}
+
+.atlas .people-search .add-person-trigger {
+  width: 44px;
+  border-radius: 10px;
+}
+.accountless-note {
+  display: block;
+  color: #745225;
+  font-weight: 500;
+}
+.avatar[data-accountless] {
+  border: 1px dashed #805928;
+  border-radius: 8px;
+  background: #f4e4c2;
+  color: #69491e;
+}
+.add-person-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: #17362e55;
+}
+.add-person-dialog {
+  position: fixed;
+  z-index: 11;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(414px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid #cddad2;
+  border-radius: 16px;
+  background: #fcfefc;
+  box-shadow: 0 12px 44px #183d3038;
+}
+.add-person-dialog form {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+.add-person-dialog label {
+  display: block;
+  font-weight: 650;
+}
+.add-person-dialog input {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 6px 10px;
+  border: 1px solid #879e94;
+  border-radius: 8px;
+  background: #fff;
+  font-weight: 400;
+}
+.add-person-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.add-person-actions button {
+  min-height: 44px;
 }

@@ -6,7 +6,11 @@ Members use a shared graph to explore how they know one another. The first relea
 
 **Profile**
 
-A person's representation in the graph, created by that person when they join. An invitation alone does not create a profile.
+A person’s representation in the graph. Members create their own profiles when they join. An invitation alone does not create a profile.
+
+**Accountless profile**
+
+A profile a member adds to represent a person who has no account in the community. It has a display name and can share that name with any other profile.
 
 **Handle**
 
@@ -22,7 +26,7 @@ A member’s request for another member to confirm a description of how the two 
 
 **Relationship**
 
-A direct link between two profiles with one or more mutually accepted, free-text descriptions that read the same in either direction. Each pair counts as one link regardless of how many descriptions they share. Either person can remove the relationship.
+A direct link between two profiles with one or more free-text descriptions that read the same in either direction. Member-to-member descriptions require both members’ approval. Each pair counts as one link regardless of how many descriptions they share.
 
 **Degrees of separation**
 
@@ -30,7 +34,7 @@ The number of relationships in a shortest path between two profiles. Two people 
 
 **Origin**
 
-The person at the center of the map whose connections a member is exploring. It defaults to the viewing member and can change to any other member.
+The person at the center of the map whose connections a member is exploring. It defaults to the viewing member and can change to any profile.
 
 **Destination**
 

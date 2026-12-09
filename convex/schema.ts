@@ -1,12 +1,20 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 export default defineSchema({
-  profiles: defineTable({
-    authUserId: v.string(),
-    name: v.string(),
-    handle: v.string(),
-    avatarUrl: v.optional(v.string()),
-  })
+  profiles: defineTable(
+    v.union(
+      v.object({
+        authUserId: v.string(),
+        name: v.string(),
+        handle: v.string(),
+        avatarUrl: v.optional(v.string()),
+      }),
+      v.object({
+        name: v.string(),
+        createdBy: v.id("profiles"),
+      }),
+    ),
+  )
     .index("by_auth_user", ["authUserId"])
     .index("by_handle", ["handle"]),
   invitations: defineTable({

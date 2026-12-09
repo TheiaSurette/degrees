@@ -108,6 +108,7 @@ export function NetworkMap({
           data: { id: p.id, label: p.name },
           position: { x: 0, y: 0 },
           classes: [
+            p.handle === undefined ? "accountless" : "",
             p.id === origin ? "origin" : "",
             p.id === destination ? "destination" : "",
             p.id === currentSelection.current ? "selected-profile" : "",
@@ -199,6 +200,22 @@ export function NetworkMap({
             "border-color": "#17463a",
             "border-width": 3,
           },
+        },
+        {
+          selector: "node.accountless",
+          style: {
+            shape: "round-rectangle",
+            "background-color": "#f4e4c2",
+            "border-style": "dashed",
+            "border-color": "#805928",
+            "border-width": 2.5,
+            "text-wrap": "wrap",
+            "text-max-width": "110px",
+          },
+        },
+        {
+          selector: "node.accountless.destination",
+          style: { shape: "diamond" },
         },
         {
           selector: "node.selected-profile",
@@ -518,7 +535,7 @@ export function NetworkMap({
         <div
           className="network-map"
           role="img"
-          aria-label={`Relationship map. ${people.length} people. Select people with Find a person or use the relationship text beside the map.`}
+          aria-label={`Relationship map. ${people.length} people. ${people.some(({ handle }) => handle === undefined) ? "Dashed nodes represent people without an account. " : ""}Select people with Find a person or use the relationship text beside the map.`}
           ref={host}
         />
         <div
