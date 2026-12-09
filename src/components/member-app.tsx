@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ConvexReactClient, useConvexAuth, useQuery } from "convex/react";
 import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
 import { authClient } from "@/lib/auth-client";
@@ -37,17 +38,20 @@ function Session() {
   }, [sent]);
 
   if (isLoading) return <main>Checking session…</main>;
-  if (isAuthenticated)
+  if (isAuthenticated) {
+    const navigation = document.getElementById("app-nav-links");
+    const signOut = (
+      <Button variant="outline" onClick={() => void authClient.signOut()}>
+        Sign out
+      </Button>
+    );
     return (
       <>
         <MemberGraph />
-        <div className="session-action">
-          <Button variant="outline" onClick={() => void authClient.signOut()}>
-            Sign out
-          </Button>
-        </div>
+        {navigation ? createPortal(signOut, navigation) : signOut}
       </>
     );
+  }
   return (
     <main>
       <h1>Member sign-in</h1>

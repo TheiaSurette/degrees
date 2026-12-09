@@ -34,6 +34,8 @@ export function NetworkMap({
   const host = useRef<HTMLDivElement>(null);
   const core = useRef<cytoscape.Core>(null);
   const fitMap = useRef<() => void>(null);
+  const fitCenter = useRef({ x: 0, y: 0 });
+  const layoutGuide = useRef<HTMLDivElement>(null);
   const fittedZoom = useRef(1);
   const camera = useRef<{
     origin: string;
@@ -228,7 +230,19 @@ export function NetworkMap({
         235,
         Math.max(135, cy.width() / 2 - 20),
       );
-      const verticalRadius = Math.min(144, Math.max(100, cy.height() / 2 - 20));
+      const viewportShare =
+        Number.parseFloat(
+          getComputedStyle(host.current!).getPropertyValue(
+            "--map-clear-height",
+          ),
+        ) / 100 || 1;
+      const clearHeight = cy.height() * viewportShare;
+      const centerShare =
+        Number.parseFloat(
+          getComputedStyle(host.current!).getPropertyValue("--map-center-y"),
+        ) / 100 || 0.5;
+      fitCenter.current = { x: cy.width() / 2, y: cy.height() * centerShare };
+      const verticalRadius = Math.min(144, Math.max(100, clearHeight / 2 - 20));
       cy.nodes().positions((node) => {
         if (node.id() === origin) return { x: 0, y: 0 };
         const angle = angles.get(node.id())!;
@@ -243,48 +257,62 @@ export function NetworkMap({
       const height = Math.max(1, Math.abs(box.y1), Math.abs(box.y2)) * 2;
       fittedZoom.current = Math.max(
         0.001,
-        Math.min((cy.width() - 32) / width, (cy.height() - 32) / height, 1.35),
+        Math.min((cy.width() - 32) / width, (clearHeight - 32) / height, 1.35),
       );
       cy.zoom(fittedZoom.current);
-      cy.pan({ x: cy.width() / 2, y: cy.height() / 2 });
+      cy.pan(fitCenter.current);
       cy.userPanningEnabled(false);
       setMagnification(1);
     };
     fitMap.current = fit;
     fit();
-    const previous = camera.current;
-    if (
-      previous?.origin === origin &&
-      previous.destination === destination &&
-      previous.magnification > 1
-    ) {
-      cy.zoom(fittedZoom.current * previous.magnification);
+    function restoreCamera(level: number, offset: { x: number; y: number }) {
+      if (level <= 1) return;
+      cy.zoom(fittedZoom.current * level);
       cy.pan({
-        x: cy.width() / 2 + previous.offset.x,
-        y: cy.height() / 2 + previous.offset.y,
+        x: fitCenter.current.x + offset.x,
+        y: fitCenter.current.y + offset.y,
       });
       cy.userPanningEnabled(true);
-      setMagnification(previous.magnification);
+      setMagnification(level);
+    }
+    const previous = camera.current;
+    if (previous?.origin === origin && previous.destination === destination) {
+      restoreCamera(previous.magnification, previous.offset);
     }
     let observedWidth = cy.width();
     let observedHeight = cy.height();
+    let guideHeight = layoutGuide.current?.clientHeight;
     const observer = new ResizeObserver(() => {
       cy.resize();
-      if (cy.width() !== observedWidth || cy.height() !== observedHeight) {
+      if (
+        cy.width() !== observedWidth ||
+        cy.height() !== observedHeight ||
+        guideHeight !== layoutGuide.current?.clientHeight
+      ) {
+        guideHeight = layoutGuide.current?.clientHeight;
         observedWidth = cy.width();
         observedHeight = cy.height();
+        const level = cy.zoom() / fittedZoom.current;
+        const pan = cy.pan();
+        const offset = {
+          x: pan.x - fitCenter.current.x,
+          y: pan.y - fitCenter.current.y,
+        };
         fit();
+        restoreCamera(level, offset);
       }
     });
     observer.observe(host.current);
+    if (layoutGuide.current) observer.observe(layoutGuide.current);
     return () => {
       camera.current = {
         origin,
         destination,
         magnification: cy.zoom() / fittedZoom.current,
         offset: {
-          x: cy.pan().x - cy.width() / 2,
-          y: cy.pan().y - cy.height() / 2,
+          x: cy.pan().x - fitCenter.current.x,
+          y: cy.pan().y - fitCenter.current.y,
         },
       };
       observer.disconnect();
@@ -313,7 +341,7 @@ export function NetworkMap({
     }
     cy.zoom({
       level: fittedZoom.current * next,
-      renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 },
+      renderedPosition: fitCenter.current,
     });
     cy.userPanningEnabled(true);
     setMagnification(next);
@@ -347,6 +375,11 @@ export function NetworkMap({
           role="img"
           aria-label="Relationship map. Select people with Find a person or use the relationship text beside the map."
           ref={host}
+        />
+        <div
+          className="map-layout-guide"
+          ref={layoutGuide}
+          aria-hidden="true"
         />
         {!magnified && (
           // Cytoscape captures touch gestures. Native clicks here still allow

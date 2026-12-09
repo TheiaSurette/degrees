@@ -3,7 +3,16 @@ test("search, trace alternate routes, recenter and return home", async ({
   page,
 }) => {
   await page.goto("/");
-  await expect(page.locator("canvas").first()).toBeVisible();
+  const map = page.getByRole("img", { name: /relationship map/i });
+  await expect(map.locator("canvas").first()).toBeVisible();
+  const bounds = await map.boundingBox();
+  const viewport = page.viewportSize()!;
+  expect(bounds).toMatchObject({
+    x: 0,
+    y: 0,
+    width: viewport.width,
+    height: viewport.height,
+  });
   const search = page.getByRole("textbox", { name: "Find a person" });
   await search.fill("@sam");
   await page.getByRole("button", { name: /Sam Ortiz @sam/ }).click();

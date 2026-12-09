@@ -54,7 +54,6 @@ test("a new direct relationship replaces the open two-degree path", async ({
     page.getByRole("heading", { name: "1 degree of separation" }),
   ).toBeVisible();
   await expect(page.locator(".details")).toContainText("friends");
-  await expect(page.getByText("1 visible link", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("status", { name: "Path feedback" }),
   ).toContainText("Showing a new shortest path");

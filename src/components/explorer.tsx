@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Check, LocateFixed, Route, Search } from "lucide-react";
+import { Check, LocateFixed, Route, Search, Users, X } from "lucide-react";
 import { Button } from "./ui/button";
 import { NetworkMap } from "./map";
 import {
@@ -46,7 +46,6 @@ export function Explorer({
   useEffect(() => {
     if (navigationCount > 0) {
       resultHeading.current?.focus({ preventScroll: true });
-      resultHeading.current?.scrollIntoView({ block: "start" });
     }
   }, [navigationCount]);
   const [trace, setTrace] = useState<{
@@ -151,14 +150,16 @@ export function Explorer({
     (p.name + " @" + p.handle).toLowerCase().includes(query),
   );
   const selectedProfile = people.find((p) => p.id === selected);
+  const directoryOpen = browsePeople;
   function selectProfile(id: string, moveFocus = false) {
     setSelected(id);
+    setBrowsePeople(false);
+    setSearch("");
     requestAnimationFrame(() => {
       const row = actions.current;
-      row?.scrollIntoView({ block: "nearest" });
       if (moveFocus && row) {
         const firstAction = row.querySelector<HTMLButtonElement>(
-          "button:not(:disabled)",
+          ".profile-commands button:not(:disabled)",
         );
         (firstAction ?? row).focus({ preventScroll: true });
       }
@@ -189,40 +190,44 @@ export function Explorer({
     );
   }
   return (
-    <main className="atlas">
-      <header className="atlas-intro">
-        <h1>{community.mapTitle}</h1>
-        <p>
-          {isDemo && <>You’re exploring as {person(viewer).name}. </>}
-          Tap a person on the map or search by name or handle.
-        </p>
-      </header>
+    <main
+      className="atlas"
+      data-showing-details={Boolean(
+        dest || selectedProfile || relationshipsOpen,
+      )}
+    >
+      <h1 className="sr-only">{community.mapTitle}</h1>
       <div className="workspace">
         <aside className="people-panel" aria-label="People">
-          <h2>People</h2>
           <div className="people-search">
             <label className="search">
               <Search size={16} />
               <span className="sr-only">Find a person</span>
               <input
                 ref={searchInput}
-                placeholder="Find a person"
+                placeholder="Find a person…"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setBrowsePeople(Boolean(e.target.value.trim()));
+                }}
               />
             </label>
-            {!query && (
-              <Button
-                type="button"
-                variant="outline"
-                className="browse-people"
-                aria-expanded={browsePeople}
-                aria-controls={directoryId}
-                onClick={() => setBrowsePeople(!browsePeople)}
-              >
-                Browse people
-              </Button>
-            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="browse-people"
+              aria-label={directoryOpen ? "Close people" : "Browse people"}
+              aria-expanded={directoryOpen}
+              aria-controls={directoryId}
+              onClick={() => {
+                if (directoryOpen) setSearch("");
+                setBrowsePeople(!directoryOpen);
+              }}
+            >
+              {directoryOpen ? <X /> : <Users />}
+            </Button>
           </div>
           <p
             role="status"
@@ -233,16 +238,14 @@ export function Explorer({
           </p>
           <div
             id={directoryId}
-            className={
-              query || browsePeople ? "directory directory-open" : "directory"
-            }
+            className={directoryOpen ? "directory directory-open" : "directory"}
           >
             {list.map((p) => (
               <button
                 type="button"
                 key={p.id}
                 aria-pressed={selected === p.id}
-                onClick={() => selectProfile(p.id)}
+                onClick={(event) => selectProfile(p.id, event.detail === 0)}
               >
                 <b className="avatar" aria-hidden="true">
                   {p.name
@@ -264,6 +267,7 @@ export function Explorer({
                 variant="outline"
                 onClick={() => {
                   setSearch("");
+                  setBrowsePeople(false);
                   searchInput.current?.focus();
                 }}
               >
@@ -273,23 +277,6 @@ export function Explorer({
           </div>
         </aside>
         <section className="map-card" aria-label="Map explorer">
-          <div className="map-heading">
-            <div>
-              <small>
-                {dest ? (path ? "Shortest path" : "Tracing to") : "Centered on"}
-              </small>
-              <h2 tabIndex={-1} ref={resultHeading}>
-                {person(origin).name}
-                {dest ? " → " + person(dest).name : ""}
-              </h2>
-            </div>
-            {(origin !== viewer || dest) && (
-              <Button variant="outline" onClick={() => center(viewer)}>
-                <LocateFixed />
-                Back to me
-              </Button>
-            )}
-          </div>
           {selectedProfile && (
             <div
               ref={actions}
@@ -298,68 +285,134 @@ export function Explorer({
               role="group"
               tabIndex={-1}
             >
-              <p>
+              <p className="selection-name">
                 <strong>{selectedProfile.name}</strong>{" "}
                 <small>@{selectedProfile.handle}</small>
               </p>
               <div className="profile-commands">
                 <Button
                   variant="outline"
+                  aria-label={`Center on ${selectedProfile.name}`}
                   disabled={selected === origin}
                   onClick={() => center(selectedProfile.id)}
                 >
                   <LocateFixed />
-                  Center on {selectedProfile.name}
+                  Center
                 </Button>
                 <Button
+                  aria-label={`Trace path to ${selectedProfile.name}`}
                   disabled={selected === origin}
                   onClick={traceToSelected}
                 >
                   <Route />
-                  Trace path to {selectedProfile.name}
+                  Trace path
                 </Button>
               </div>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                aria-label="Close selection"
+                className="close-selection"
+                onClick={(event) => {
+                  setSelected(undefined);
+                  if (event.detail === 0)
+                    searchInput.current?.focus({ preventScroll: true });
+                }}
+              >
+                <X />
+              </Button>
             </div>
           )}
-          <p
-            role="status"
-            aria-label="Path feedback"
-            className={
-              currentTrace?.announcement.inline ? "path-notice" : "sr-only"
-            }
-          >
-            {currentTrace?.announcement.text}
-          </p>
-          {dest && (
-            <div className="details path-summary">
-              <h3>{path ? degreesOfSeparation(path) : "No connection yet"}</h3>
-              {path && (
-                <p className="itinerary">
-                  {path.map((id, i) => (
-                    <span key={id}>
-                      {i > 0 && (
-                        <em> — {edges[i - 1]?.labels.join(", ")} — </em>
-                      )}
-                      {profileButton(id)}
-                    </span>
-                  ))}
-                </p>
-              )}
-              {(alternative || alternativeFocused) && (
-                <Button
-                  variant={wraps ? "ghost" : "outline"}
-                  aria-disabled={!alternative}
-                  onFocus={() => setAlternativeFocused(true)}
-                  onBlur={() => setAlternativeFocused(false)}
-                  onClick={() => {
-                    if (alternative) showPath(dest, alternative);
-                  }}
-                >
-                  {wraps ? "Show first path" : "Show another path"}
+          <div className="map-info">
+            <div className="map-heading">
+              <div>
+                <small>
+                  {dest
+                    ? path
+                      ? "Shortest path"
+                      : "Tracing to"
+                    : isDemo && origin === viewer
+                      ? "Exploring as"
+                      : "Centered on"}
+                </small>
+                <h2 tabIndex={-1} ref={resultHeading}>
+                  {person(origin).name}
+                  {dest ? " → " + person(dest).name : ""}
+                </h2>
+              </div>
+              {(origin !== viewer || dest) && (
+                <Button variant="outline" onClick={() => center(viewer)}>
+                  <LocateFixed />
+                  Back to me
                 </Button>
               )}
             </div>
-          )}
+            <p
+              role="status"
+              aria-label="Path feedback"
+              className={
+                currentTrace?.announcement.inline ? "path-notice" : "sr-only"
+              }
+            >
+              {currentTrace?.announcement.text}
+            </p>
+            {dest && (
+              <div className="details path-summary">
+                <h3>
+                  {path ? degreesOfSeparation(path) : "No connection yet"}
+                </h3>
+                {path && (
+                  <p className="itinerary">
+                    {path.map((id, i) => (
+                      <span key={id}>
+                        {i > 0 && (
+                          <em> — {edges[i - 1]?.labels.join(", ")} — </em>
+                        )}
+                        {profileButton(id)}
+                      </span>
+                    ))}
+                  </p>
+                )}
+                {(alternative || alternativeFocused) && (
+                  <Button
+                    variant={wraps ? "ghost" : "outline"}
+                    aria-disabled={!alternative}
+                    onFocus={() => setAlternativeFocused(true)}
+                    onBlur={() => setAlternativeFocused(false)}
+                    onClick={() => {
+                      if (alternative) showPath(dest, alternative);
+                    }}
+                  >
+                    {wraps ? "Show first path" : "Show another path"}
+                  </Button>
+                )}
+              </div>
+            )}
+            {!dest && (
+              <div className="details">
+                <div id={relationshipsId} hidden={!relationshipsOpen}>
+                  <h3>Visible relationships</h3>
+                  {edges.length ? (
+                    <ul
+                      className="relationship-list"
+                      aria-label="Visible relationships"
+                    >
+                      {edges.map(({ a, b, labels }) => (
+                        <li key={JSON.stringify([a, b])}>
+                          {profileButton(a)}
+                          <span> — {labels.join(", ")} — </span>
+                          {profileButton(b)}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>No visible relationships yet.</p>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
           <NetworkMap
             people={shown}
             links={edges}
@@ -369,9 +422,6 @@ export function Explorer({
             onSelect={selectProfile}
           >
             <div className="map-relationship-tools">
-              <span>
-                {edges.length} visible {edges.length === 1 ? "link" : "links"}
-              </span>
               {!dest && (
                 <Button
                   variant="outline"
@@ -386,29 +436,6 @@ export function Explorer({
               )}
             </div>
           </NetworkMap>
-          {!dest && (
-            <div className="details">
-              <div id={relationshipsId} hidden={!relationshipsOpen}>
-                <h3>Visible relationships</h3>
-                {edges.length ? (
-                  <ul
-                    className="relationship-list"
-                    aria-label="Visible relationships"
-                  >
-                    {edges.map(({ a, b, labels }) => (
-                      <li key={JSON.stringify([a, b])}>
-                        {profileButton(a)}
-                        <span> — {labels.join(", ")} — </span>
-                        {profileButton(b)}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p>No visible relationships yet.</p>
-                )}
-              </div>
-            </div>
-          )}
         </section>
       </div>
     </main>

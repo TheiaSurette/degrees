@@ -13,13 +13,13 @@ document.documentElement.style.setProperty("--brand", community.accent);
 document.title = community.name + " · Network explorer";
 createRoot(document.getElementById("root")!).render(
   <>
-    <nav>
+    <nav className="app-nav" aria-label="Main navigation">
       <div className="wordmark">
         <Network />
         {community.name}
       </div>
-      <div className="nav-links">
-        <span>{member ? "Members" : "Fictional demo"}</span>
+      <div className="nav-links" id="app-nav-links">
+        {!member && <span className="demo-label">Demo</span>}
         <a href={member ? "/" : "/?members"}>
           {member ? "Explore demo" : "Member sign-in"}
         </a>
