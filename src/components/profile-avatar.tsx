@@ -23,7 +23,11 @@ export function ProfileAvatar({
     .join("");
   const position = isDemo ? demoPositions[person.id] : undefined;
   return (
-    <span className="avatar" aria-hidden="true">
+    <span
+      className="avatar"
+      data-accountless={person.handle === undefined ? "" : undefined}
+      aria-hidden="true"
+    >
       {initials}
       {person.avatarUrl ? (
         <img

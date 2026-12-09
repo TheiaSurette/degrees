@@ -186,3 +186,70 @@ test("a live reroute recovers focus when a focused itinerary profile disappears"
   ).toBeFocused();
   expect(await page.evaluate(() => scrollY)).toBe(scrollBefore);
 });
+
+test("a member can create and explore separate accountless people with the same name", async ({
+  page,
+}) => {
+  await page.goto(fixtureUrl.href);
+  const addPerson = page.getByRole("button", { name: "Add a person" });
+  const dialog = page.getByRole("dialog", { name: "Add a person" });
+  const selection = page.getByRole("group", { name: "Selected profile" });
+  const map = page.getByRole("img", { name: /relationship map/i });
+
+  for (const relationship of ["Choir friends", ""]) {
+    await addPerson.click();
+    await expect(
+      dialog.getByRole("textbox", { name: "Display name" }),
+    ).toBeFocused();
+    await dialog
+      .getByRole("textbox", { name: "Display name" })
+      .fill("Alex Morgan");
+    if (relationship) {
+      await dialog
+        .getByRole("textbox", { name: "Relationship to you" })
+        .fill(relationship);
+    }
+    await dialog.getByRole("button", { name: "Add person" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(selection).toContainText("No account");
+  }
+  await expect(map).toHaveAccessibleName(/9 people.*Dashed nodes/);
+  await expect(selection).toContainText("No account · 2 of 2");
+
+  const search = page.getByRole("textbox", { name: "Find a person" });
+  await search.fill("@alex");
+  await expect(
+    page.getByRole("button", { name: "Alex Morgan @alex" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Alex Morgan No account/ }),
+  ).toHaveCount(0);
+
+  await search.fill("Alex Morgan");
+  const first = page.getByRole("button", {
+    name: "Alex Morgan No account · 1 of 2",
+  });
+  await expect(first.locator(".avatar")).toHaveCSS(
+    "border-top-style",
+    "dashed",
+  );
+  await first.click();
+  await selection
+    .getByRole("button", { name: "Trace path to Alex Morgan" })
+    .click();
+  await page.getByRole("button", { name: "1 degree of separation" }).click();
+  await expect(
+    page.getByRole("list", { name: "People on this path" }),
+  ).toContainText("Choir friends");
+
+  await search.fill("Alex Morgan");
+  await page
+    .getByRole("button", { name: "Alex Morgan No account · 2 of 2" })
+    .click();
+  await selection
+    .getByRole("button", { name: "Trace path to Alex Morgan" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "No connection yet" }),
+  ).toBeVisible();
+});

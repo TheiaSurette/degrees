@@ -1,9 +1,11 @@
 export type Person = {
   id: string;
   name: string;
-  handle: string;
+  handle?: string;
   avatarUrl?: string;
 };
+export const profileNameLimit = 80;
+export const relationshipLabelLimit = 120;
 export type Link = { a: string; b: string; labels: string[] };
 export type Graph = { people: Person[]; links: Link[]; viewer: string };
 export function neighborhood(origin: string, links: Link[]) {

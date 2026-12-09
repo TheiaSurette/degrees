@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import {
   Check,
@@ -23,6 +24,7 @@ import {
   resolveShortestPath,
   type Graph,
   type Link,
+  type Person,
 } from "@/lib/graph";
 import { community } from "@/community";
 function degreesOfSeparation(path: string[]) {
@@ -33,9 +35,11 @@ function degreesOfSeparation(path: string[]) {
 export function Explorer({
   graph,
   isDemo = false,
+  renderAddPerson,
 }: {
   graph: Graph;
   isDemo?: boolean;
+  renderAddPerson?: (select: (id: string) => void) => ReactNode;
 }) {
   const { people, links, viewer } = graph;
   const [origin, setOrigin] = useState(viewer);
@@ -156,9 +160,39 @@ export function Explorer({
   const visibleRelationships = [...labeledLinks].filter(({ labels }) =>
     labels.some((label) => label.trim()),
   );
+  const accountlessNames = useMemo(() => {
+    const groups = new Map<string, string[]>();
+    for (const { id, name, handle } of people) {
+      if (handle !== undefined) continue;
+      const key = name.toLowerCase();
+      const ids = groups.get(key) ?? [];
+      ids.push(id);
+      groups.set(key, ids);
+    }
+    return new Map(
+      [...groups.values()].flatMap((ids) =>
+        ids.map(
+          (id, index) =>
+            [
+              id,
+              ids.length > 1
+                ? `No account · ${index + 1} of ${ids.length}`
+                : "No account",
+            ] as const,
+        ),
+      ),
+    );
+  }, [people]);
+  function profileNote(profile: Person) {
+    return profile.handle === undefined
+      ? accountlessNames.get(profile.id)
+      : `@${profile.handle}`;
+  }
   const query = search.toLowerCase().trim();
-  const list = people.filter((p) =>
-    (p.name + " @" + p.handle).toLowerCase().includes(query),
+  const list = people.filter(({ name, handle }) =>
+    `${name}${handle === undefined ? "" : ` @${handle}`}`
+      .toLowerCase()
+      .includes(query),
   );
   const selectedProfile = people.find((p) => p.id === selected);
   const directoryOpen = browsePeople;
@@ -204,7 +238,12 @@ export function Explorer({
         onClick={(event) => selectProfile(id, event.detail === 0)}
       >
         <ProfileAvatar person={profile} isDemo={isDemo} />
-        <span className="profile-button-name">{profile.name}</span>
+        <span className="profile-button-name">
+          {profile.name}
+          {profile.handle === undefined && (
+            <small className="accountless-note">{profileNote(profile)}</small>
+          )}
+        </span>
       </button>
     );
   }
@@ -246,6 +285,7 @@ export function Explorer({
             >
               {directoryOpen ? <X /> : <Users />}
             </Button>
+            {renderAddPerson?.(selectProfile)}
           </div>
           <p
             role="status"
@@ -266,9 +306,15 @@ export function Explorer({
                 onClick={(event) => selectProfile(p.id, event.detail === 0)}
               >
                 <ProfileAvatar person={p} isDemo={isDemo} />
-                <span>
+                <span className="directory-profile-name">
                   {p.name}
-                  <small>@{p.handle}</small>
+                  <small
+                    className={
+                      p.handle === undefined ? "accountless-note" : undefined
+                    }
+                  >
+                    {profileNote(p)}
+                  </small>
                 </span>
                 {selected === p.id && <Check size={18} aria-hidden="true" />}
               </button>
@@ -299,7 +345,15 @@ export function Explorer({
             >
               <p className="selection-name">
                 <strong>{selectedProfile.name}</strong>{" "}
-                <small>@{selectedProfile.handle}</small>
+                <small
+                  className={
+                    selectedProfile.handle === undefined
+                      ? "accountless-note"
+                      : undefined
+                  }
+                >
+                  {profileNote(selectedProfile)}
+                </small>
               </p>
               <div className="profile-commands">
                 <Button

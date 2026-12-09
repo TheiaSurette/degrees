@@ -2,17 +2,19 @@
 
 ## Membership and relationships
 
-One invite-only graph is shared by its members. Each person creates their own profile. Any member can invite someone. Accepting an invitation creates no relationship between the two people.
+One invite-only graph is shared by its members. Members create their own profiles when they join. Any member can invite someone. Accepting an invitation creates no relationship between the two people.
 
 Reserve the first invitation for an email address configured at setup. For subsequent invitations, the inviting member enters the recipient’s email and shares a single-use link. The invitation expires after seven days and the inviter can revoke it before redemption. Redemption requires the invited email to be verified with a one-time code. On first entry, the member chooses a display name and unique handle. Returning members sign in with the same email.
 
-Members can explore the full graph. Either endpoint can propose a free-text description of their relationship. The other endpoint must approve it before it appears on the map. A pair can share several descriptions and either endpoint can remove the relationship.
+Members can add an accountless profile with a display name. Accountless profiles have no handle and can share a display name with other profiles. When adding someone, a member can include a description of their own relationship to that person. This creates the profile and relationship together.
+
+Members can explore the full graph. For relationships between members, either endpoint can propose a free-text description of their relationship. The other endpoint must approve it before it appears on the map. A pair can share several descriptions and either endpoint can remove the relationship.
 
 Requests are handled in the app. Recipients see the sender and exact proposed label and can accept or decline. Senders can review and withdraw outgoing proposals. Each label is approved separately. A new proposal leaves previously accepted labels in place. Either endpoint can remove one label or the entire relationship. Removing the last accepted label removes the link and changes any shortest paths that depended on it.
 
 ## Exploration
 
-Open on the viewing member and their direct neighbors. Show all accepted relationships among the visible people. Search the full membership by display name or unique handle. Keep email addresses off the map.
+Open on the viewing member and their direct neighbors. Show all accepted relationships among the visible people. Search all profiles by display name and member profiles by unique handle. Keep email addresses off the map.
 
 Selecting a person offers two actions. Centering the map on them clears the destination and shows their neighborhood. Showing a path keeps the current origin and makes the selected person the destination. Back to me returns to the viewing member's neighborhood.
 
