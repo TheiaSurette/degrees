@@ -182,6 +182,9 @@ test("graph avatars follow the current neighborhood and traced path", async ({
   await page.getByRole("button", { name: "Fit map" }).click();
   await expect(page.getByRole("button", { name: "Fit map" })).toBeDisabled();
 
+  await expect
+    .poll(async () => (await maya.boundingBox())!.width)
+    .toBeCloseTo(width, 1);
   const { x, y, width: w, height: h } = (await jules.boundingBox())!;
   if (isMobile) await page.touchscreen.tap(x + w / 2, y + h / 2);
   else await page.mouse.click(x + w / 2, y + h / 2);
