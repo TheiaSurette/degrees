@@ -20,7 +20,6 @@ import { NetworkMap } from "./map";
 import { ProfileAvatar } from "./profile-avatar";
 import {
   between,
-  neighborhood,
   resolveShortestPath,
   type Graph,
   type Link,
@@ -140,22 +139,10 @@ export function Explorer({
       },
     });
   }
-  const visible = useMemo(
+  const pathLinks = useMemo(
     () =>
-      dest ? new Set(path ?? [origin, dest]) : neighborhood(origin, links),
-    [dest, path, origin, links],
-  );
-  const shown = useMemo(
-    () => people.filter((p) => visible.has(p.id)),
-    [people, visible],
-  );
-  const edges = useMemo(
-    () =>
-      dest
-        ? (path?.slice(1).flatMap((b, i) => between(links, path[i], b) ?? []) ??
-          [])
-        : links.filter((e) => visible.has(e.a) && visible.has(e.b)),
-    [links, visible, dest, path],
+      path?.slice(1).map((id, index) => between(links, path[index], id)) ?? [],
+    [path, links],
   );
   const query = search.toLowerCase().trim();
   const list = people.filter((p) =>
@@ -179,7 +166,10 @@ export function Explorer({
   }
   function traceToSelected() {
     if (!selectedProfile) return;
-    if (selectedProfile.id !== dest) setItineraryOpen(false);
+    if (selectedProfile.id !== dest) {
+      setItineraryOpen(false);
+      setRelationshipsOpen(false);
+    }
     showPath(selectedProfile.id);
     setNavigationCount((count) => count + 1);
   }
@@ -409,9 +399,9 @@ export function Explorer({
                     {path.map((id, index) => (
                       <li key={id}>
                         {profileButton(id, true)}
-                        {edges[index] && (
+                        {pathLinks[index] && (
                           <span className="itinerary-relationship">
-                            {edges[index].labels.join(", ")}
+                            {pathLinks[index].labels.join(", ")}
                           </span>
                         )}
                       </li>
@@ -420,33 +410,34 @@ export function Explorer({
                 )}
               </div>
             )}
-            {!dest && (
-              <div className="details">
-                <div id={relationshipsId} hidden={!relationshipsOpen}>
-                  <h3>Visible relationships</h3>
-                  {edges.length ? (
-                    <ul
-                      className="relationship-list"
-                      aria-label="Visible relationships"
-                    >
-                      {edges.map(({ a, b, labels }) => (
-                        <li key={JSON.stringify([a, b])}>
-                          {profileButton(a)}
-                          <span> — {labels.join(", ")} — </span>
-                          {profileButton(b)}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p>No visible relationships yet.</p>
-                  )}
-                </div>
+            <div
+              className={relationshipsOpen ? "details" : undefined}
+              hidden={!relationshipsOpen}
+            >
+              <div id={relationshipsId}>
+                <h3>Visible relationships</h3>
+                {links.length ? (
+                  <ul
+                    className="relationship-list"
+                    aria-label="Visible relationships"
+                  >
+                    {links.map(({ a, b, labels }) => (
+                      <li key={JSON.stringify([a, b])}>
+                        {profileButton(a)}
+                        <span> — {labels.join(", ")} — </span>
+                        {profileButton(b)}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>No visible relationships yet.</p>
+                )}
               </div>
-            )}
+            </div>
           </div>
           <NetworkMap
-            people={shown}
-            links={edges}
+            people={people}
+            links={links}
             origin={origin}
             selected={selected}
             destination={dest}
@@ -454,18 +445,19 @@ export function Explorer({
             onSelect={selectProfile}
           >
             <div className="map-relationship-tools">
-              {!dest && (
-                <Button
-                  variant="outline"
-                  aria-expanded={relationshipsOpen}
-                  aria-controls={relationshipsId}
-                  onClick={() => setRelationshipsOpen(!relationshipsOpen)}
-                >
-                  {relationshipsOpen
+              <Button
+                variant="outline"
+                aria-expanded={relationshipsOpen}
+                aria-label={
+                  relationshipsOpen
                     ? "Hide relationships"
-                    : "View relationships"}
-                </Button>
-              )}
+                    : "View relationships"
+                }
+                aria-controls={relationshipsId}
+                onClick={() => setRelationshipsOpen(!relationshipsOpen)}
+              >
+                Relationships
+              </Button>
             </div>
           </NetworkMap>
         </section>

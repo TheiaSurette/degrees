@@ -13,7 +13,7 @@ test("selecting a person exposes named map actions", async ({ page }) => {
   ).toBeInViewport();
 });
 
-test("the relationship view includes links between neighbors", async ({
+test("the relationship view includes links from the whole graph", async ({
   page,
 }) => {
   await page.goto("/");
@@ -21,7 +21,7 @@ test("the relationship view includes links between neighbors", async ({
   const relationships = page.getByRole("list", {
     name: "Visible relationships",
   });
-  await expect(relationships.getByRole("listitem")).toHaveCount(5);
+  await expect(relationships.getByRole("listitem")).toHaveCount(7);
   const choir = relationships
     .getByRole("listitem")
     .filter({ hasText: "choir friends" });

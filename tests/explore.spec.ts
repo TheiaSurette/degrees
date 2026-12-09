@@ -69,3 +69,25 @@ test("search, trace alternate routes, recenter and return home", async ({
     ),
   ).toBe(true);
 });
+
+test("switching graph views animates unless reduced motion is requested", async ({
+  page,
+}) => {
+  const map = page.getByRole("img", { name: /Relationship map/ });
+  await page.goto("/");
+  await expect(map.locator("canvas").first()).toBeVisible();
+  await expect(map).toHaveAccessibleName(/7 people/);
+  await page.getByRole("textbox", { name: "Find a person" }).fill("@sam");
+  await page.getByRole("button", { name: /Sam Ortiz @sam/ }).click();
+  await page.getByRole("button", { name: "Trace path to Sam Ortiz" }).click();
+  await expect(map).toHaveAttribute("data-map-moving", "");
+  await expect(map).not.toHaveAttribute("data-map-moving");
+  await expect(map).toHaveAccessibleName(/7 people/);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("button", { name: "Back to me" }).click();
+  await expect(page.getByRole("heading", { name: "Maya Chen" })).toBeFocused();
+  await expect(map.locator("canvas").first()).toBeVisible();
+  await expect(map).not.toHaveAttribute("data-map-moving");
+  await expect(map).toHaveAccessibleName(/7 people/);
+});

@@ -494,18 +494,15 @@ p {
   top: calc(var(--map-gutter) + 55px);
   left: var(--map-gutter);
   width: min(302px, calc(100% - 2 * var(--map-gutter)));
-  padding: 4px 8px 8px;
   display: grid;
-  gap: 2px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px 8px;
+  padding: 7px 9px 9px;
   border: 1px solid #cddad2;
   border-radius: 14px;
   background: var(--map-surface);
   box-shadow: var(--map-shadow);
-}
-.atlas .actions {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  padding-block: 4px;
 }
 .selection-name {
   padding-inline-start: 4px;
@@ -522,6 +519,11 @@ p {
 }
 .atlas .profile-commands {
   grid-column: 1 / -1;
+  gap: 8px;
+}
+.atlas .profile-commands button {
+  padding: 8px 12px;
+  line-height: 1.2;
 }
 .map-layout-guide {
   position: absolute;
@@ -610,7 +612,7 @@ p {
   }
   .atlas .profile-commands button {
     flex: 0 0 auto;
-    padding-inline: 7px;
+    padding-inline: 9px;
     font-size: 12px;
   }
   .atlas .profile-commands svg {
@@ -640,5 +642,11 @@ p {
   .atlas[data-itinerary-open="true"] .map-viewport {
     --map-clear-height: 23%;
     --map-center-y: 37%;
+  }
+}
+
+@media (max-width: 360px) {
+  .atlas .map-relationship-tools button {
+    padding-inline: 9px;
   }
 }
