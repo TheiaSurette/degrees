@@ -23,7 +23,7 @@ async function expectRenderedMap(map: Locator, name: string) {
 }
 
 async function selectSam(page: Page) {
-  await page.getByRole("textbox", { name: "Search people" }).fill("@sam");
+  await page.getByRole("textbox", { name: "Find a person" }).fill("@sam");
   await page.getByRole("button", { name: /Sam Ortiz @sam/ }).click();
 }
 
@@ -39,7 +39,7 @@ test("the path through Jules shows both relationship labels", async ({
 }) => {
   const map = await openMap(page);
   await selectSam(page);
-  await page.getByRole("button", { name: "Show path from Maya" }).click();
+  await page.getByRole("button", { name: "Trace path to Sam Ortiz" }).click();
   await expect(
     page.getByRole("heading", { name: "2 degrees of separation" }),
   ).toBeVisible();
@@ -50,10 +50,10 @@ test("the path through Jules shows both relationship labels", async ({
 test("centering on Sam shows his neighborhood", async ({ page }) => {
   const map = await openMap(page);
   await selectSam(page);
-  await page.getByRole("button", { name: "Show path from Maya" }).click();
-  await page.getByRole("button", { name: "Center map here" }).click();
+  await page.getByRole("button", { name: "Trace path to Sam Ortiz" }).click();
+  await page.getByRole("button", { name: "Center on Sam Ortiz" }).click();
   await expect(
-    page.getByRole("heading", { name: "Direct connections" }),
+    page.getByRole("button", { name: "View relationships" }),
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Sam Ortiz" })).toBeVisible();
   await expectRenderedMap(map, "sam-neighborhood.png");

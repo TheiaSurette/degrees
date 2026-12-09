@@ -4,7 +4,7 @@ An MIT-licensed relationship map for communities. Each fork owns one graph. The 
 
 ## Run the demo
 
-Use Node 22.12+ and pnpm 10.12.1. Run `pnpm install --frozen-lockfile` and `pnpm dev`, then open the URL Vite prints. Search for Sam, choose **Show path from Maya**, and switch between routes. **Center map here** explores Sam’s neighborhood.
+Use Node 22.12+ and pnpm 10.12.1. Run `pnpm install --frozen-lockfile` and `pnpm dev`, then open the URL Vite prints. Search for Sam, choose **Trace path to Sam Ortiz**, and switch between routes. **Center on Sam Ortiz** explores Sam’s neighborhood.
 
 ## Make it yours
 
@@ -25,6 +25,8 @@ Run `pnpm check` for graph tests, type checking and the production build. Instal
 Run `./scripts/map-snapshots.sh` with Docker to check the six map images in the same pinned Linux Chromium environment as CI. After an intentional visual change, run `./scripts/map-snapshots.sh --update-snapshots=all` and review the three desktop and three mobile images under `tests/map-visual.spec.ts-snapshots/`. Include their updates in the same pull request. CI attaches expected, actual, and difference images when a comparison fails.
 
 Import your fork into Vercel as a Vite project. Set `CONVEX_DEPLOY_KEY` for the matching Convex environment. Set `VITE_CONVEX_SITE_URL` to that deployment’s HTTP actions origin. Configure the backend settings above for the deployed frontend origin. The repository build command deploys Convex and injects `VITE_CONVEX_URL` into the Vite build. Configure preview environments with their own matching backend URLs, secrets, and trusted frontend origin. See the [Convex hosting guide](https://docs.convex.dev/production/hosting/vercel).
+
+To smoke-test email delivery on a configured deployment, open **Member sign-in** in a signed-out browser session. Enter an email address authorized for the test and choose **Send code**. Verify that the browser confirms the request and focuses **Email code**, then confirm that the recipient receives a code.
 
 [Contributing](CONTRIBUTING.md) · [Domain glossary](GLOSSARY.md) · [Auth decision](docs/adr/0001-authentication.md) · [MIT license](LICENSE)
 

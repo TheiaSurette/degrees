@@ -30,7 +30,7 @@ createRoot(document.getElementById("root")!).render(
         <MemberApp />
       </Suspense>
     ) : (
-      <Explorer graph={demo} />
+      <Explorer graph={demo} isDemo />
     )}
   </>,
 );
