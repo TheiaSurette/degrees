@@ -6,7 +6,7 @@ test.skip(
 );
 
 async function openMap(page: Page) {
-  await page.goto("/");
+  await page.goto("/?demo=small");
   const map = page.getByRole("img", { name: /relationship map/i });
   await expect(map.locator("canvas").first()).toBeVisible();
   return map;

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("selecting a person exposes named map actions", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?demo=small");
   const search = page.getByRole("textbox", { name: "Find a person" });
   await search.fill("@sam");
   await page.getByRole("button", { name: /Sam Ortiz @sam/ }).click();
@@ -16,7 +16,7 @@ test("selecting a person exposes named map actions", async ({ page }) => {
 test("the relationship card follows the labels in the current view", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?demo=small");
   await page.getByRole("button", { name: "View relationships" }).click();
   const relationships = page.getByRole("list", {
     name: "Visible relationships",
@@ -70,7 +70,7 @@ test("the map offers zoom and fits again on a narrow screen", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto("/");
+  await page.goto("/?demo=small");
   const map = page.getByRole("img", { name: /relationship map/i });
   const fit = page.getByRole("button", { name: "Fit map" });
   await expect(fit).toBeDisabled();
@@ -94,7 +94,7 @@ test("tapping Jules and then empty map space preserves the camera", async ({
   isMobile,
 }) => {
   test.skip(!isMobile, "This checks the Pixel 7 touch layout.");
-  await page.goto("/");
+  await page.goto("/?demo=small");
   const map = page.getByRole("img", { name: /relationship map/i });
   await expect(map.locator("canvas").first()).toBeVisible();
   const bounds = (await map.boundingBox())!;
@@ -128,7 +128,7 @@ test("tapping Jules and then empty map space preserves the camera", async ({
 test("clearing unmatched search retains selection and returns focus", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?demo=small");
   const search = page.getByRole("textbox", { name: "Find a person" });
   await search.fill("@sam");
   await page.getByRole("button", { name: /Sam Ortiz @sam/ }).click();
@@ -150,7 +150,7 @@ test("the map pans from fit and supports pinch zoom", async ({
 }) => {
   test.skip(!isMobile, "This checks direct touch gestures.");
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto("/");
+  await page.goto("/?demo=small");
   const map = page.getByRole("img", { name: /relationship map/i });
   await expect(map.locator("canvas").first()).toBeVisible();
   const fit = page.getByRole("button", { name: "Fit map" });
@@ -215,7 +215,7 @@ test("dragging and wheel zoom work from the fitted desktop view", async ({
   isMobile,
 }) => {
   test.skip(isMobile, "This checks direct mouse gestures.");
-  await page.goto("/");
+  await page.goto("/?demo=small");
   const map = page.getByRole("img", { name: /relationship map/i });
   await expect(map.locator("canvas").first()).toBeVisible();
   const fit = page.getByRole("button", { name: "Fit map" });
@@ -255,7 +255,7 @@ test("dragging and wheel zoom work from the fitted desktop view", async ({
 
 test("forced colors still distinguish a selected profile", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active" });
-  await page.goto("/");
+  await page.goto("/?demo=small");
   await page.getByRole("textbox", { name: "Find a person" }).fill("Jules");
   const row = page.getByRole("button", { name: /Jules Rivera @jules/ });
   await row.click();

@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 test("search, trace alternate routes, recenter and return home", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?demo=small");
   const map = page.getByRole("img", { name: /relationship map/i });
   await expect(map.locator("canvas").first()).toBeVisible();
   const bounds = await map.boundingBox();
@@ -74,7 +74,7 @@ test("switching graph views animates unless reduced motion is requested", async 
   page,
 }) => {
   const map = page.getByRole("img", { name: /Relationship map/ });
-  await page.goto("/");
+  await page.goto("/?demo=small");
   await expect(map.locator("canvas").first()).toBeVisible();
   await expect(map).toHaveAccessibleName(/7 people/);
   await page.getByRole("textbox", { name: "Find a person" }).fill("@sam");
@@ -90,4 +90,45 @@ test("switching graph views animates unless reduced motion is requested", async 
   await expect(map.locator("canvas").first()).toBeVisible();
   await expect(map).not.toHaveAttribute("data-map-moving");
   await expect(map).toHaveAccessibleName(/7 people/);
+});
+
+test("the public demo can find and trace a person in the large graph", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const map = page.getByRole("img", { name: /relationship map/i });
+  await expect(map).toHaveAccessibleName(/247 people.*Dashed nodes/);
+  await expect(map.locator("canvas").first()).toBeVisible();
+
+  const search = page.getByRole("textbox", { name: "Find a person" });
+  await search.fill("Jamie Bell");
+  await expect(
+    page.getByRole("button", { name: "Jamie Bell No account · 1 of 2" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Jamie Bell No account · 2 of 2" }),
+  ).toBeVisible();
+  await search.fill("@jordan.jones");
+  await page
+    .getByRole("button", { name: "Jordan Jones @jordan.jones" })
+    .click();
+  await page
+    .getByRole("button", { name: "Trace path to Jordan Jones" })
+    .click();
+
+  await expect(
+    page.getByRole("heading", { name: "Maya Chen → Jordan Jones" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "5 degrees of separation" }).click();
+  const itinerary = page.getByRole("list", { name: "People on this path" });
+  await expect(itinerary.getByRole("button")).toHaveCount(6);
+  await expect(itinerary.getByText("Family", { exact: true })).toBeVisible();
+  await expect(itinerary.getByText("Work", { exact: true })).toHaveCount(2);
+  await expect(map).toHaveAccessibleName(/247 people/);
+
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  const fit = page.getByRole("button", { name: "Fit map" });
+  await expect(fit).toBeEnabled();
+  await fit.click();
+  await expect(fit).toBeDisabled();
 });
