@@ -29,6 +29,7 @@ async function choosePathThroughAlex(page: Page) {
   await expect(page.getByRole("status", { name: "Path feedback" })).toHaveText(
     "2 degrees of separation. Maya Chen → Jules Rivera → Sam Ortiz.",
   );
+  await page.getByRole("button", { name: "2 degrees of separation" }).click();
   await page.getByRole("button", { name: "Show another path" }).click();
   await expect(page.getByRole("status", { name: "Path feedback" })).toHaveText(
     "2 degrees of separation. Maya Chen → Alex Morgan → Sam Ortiz.",
@@ -54,7 +55,6 @@ test("a new direct relationship replaces the open two-degree path", async ({
     page.getByRole("heading", { name: "1 degree of separation" }),
   ).toBeVisible();
   await expect(page.locator(".details")).toContainText("friends");
-  await expect(page.getByText("1 visible link", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("status", { name: "Path feedback" }),
   ).toContainText("Showing a new shortest path");

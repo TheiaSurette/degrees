@@ -5,6 +5,7 @@ export default defineSchema({
     authUserId: v.string(),
     name: v.string(),
     handle: v.string(),
+    avatarUrl: v.optional(v.string()),
   })
     .index("by_auth_user", ["authUserId"])
     .index("by_handle", ["handle"]),

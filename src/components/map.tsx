@@ -21,6 +21,7 @@ export function NetworkMap({
   onSelect,
   selected,
   destination,
+  path,
   children,
 }: {
   people: Person[];
@@ -29,15 +30,20 @@ export function NetworkMap({
   onSelect: (id: string) => void;
   selected?: string;
   destination?: string;
+  path?: string[];
   children?: ReactNode;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const core = useRef<cytoscape.Core>(null);
   const fitMap = useRef<() => void>(null);
+  const fitCenter = useRef({ x: 0, y: 0 });
+  const layoutGuide = useRef<HTMLDivElement>(null);
   const fittedZoom = useRef(1);
   const camera = useRef<{
     origin: string;
     destination?: string;
+    path?: string;
+    positions: Map<string, cytoscape.Position>;
     magnification: number;
     offset: cytoscape.Position;
   }>(null);
@@ -65,12 +71,27 @@ export function NetworkMap({
 
   useEffect(() => {
     if (!host.current || !fontReady) return;
-    const neighbors = people.filter((p) => p.id !== origin);
+    const pathOrder = path && new Map(path.map((id, index) => [id, index]));
+    const pathKey = path?.join("\0");
+    const neighborIds = new Set(
+      links.flatMap(({ a, b }) =>
+        a === origin ? [b] : b === origin ? [a] : [],
+      ),
+    );
+    const activeIds = new Set(path ?? [origin, ...neighborIds]);
+    if (destination) activeIds.add(destination);
+    const neighbors = people.filter(
+      (p) => p.id !== origin && activeIds.has(p.id),
+    );
+    const background = people.filter((p) => !activeIds.has(p.id));
     const angles = new Map(
-      neighbors.map((p, index) => [
-        p.id,
+      neighbors.map((person, index) => [
+        person.id,
         (index * 2 * Math.PI) / neighbors.length - Math.PI / 4,
       ]),
+    );
+    const backgroundIndices = new Map(
+      background.map((person, index) => [person.id, index]),
     );
     const cy = cytoscape({
       container: host.current,
@@ -89,7 +110,8 @@ export function NetworkMap({
             p.id === origin ? "origin" : "",
             p.id === destination ? "destination" : "",
             p.id === currentSelection.current ? "selected-profile" : "",
-            p.id !== origin && Math.sin(angles.get(p.id)!) < 0
+            activeIds.has(p.id) ? "" : "context-node",
+            !pathOrder && Math.sin(angles.get(p.id) ?? 0) < 0
               ? "above-origin"
               : "",
           ].join(" "),
@@ -97,15 +119,18 @@ export function NetworkMap({
         ...links.map((e) => {
           const adjacent =
             e.a === origin ? e.b : e.b === origin ? e.a : undefined;
+          const from = pathOrder?.get(e.a);
+          const to = pathOrder?.get(e.b);
+          const onPath =
+            from !== undefined && to !== undefined && Math.abs(from - to) === 1;
           return {
-            classes: [
-              adjacent
+            classes: onPath
+              ? "traced-link"
+              : !pathOrder && adjacent
                 ? Math.cos(angles.get(adjacent)!) < 0
                   ? "link-left"
                   : "link-right"
-                : "neighbor-link",
-              destination ? "traced-link" : "",
-            ].join(" "),
+                : "context-link",
             data: {
               id: "edge-" + e.a + "-" + e.b,
               source: e.a,
@@ -134,6 +159,19 @@ export function NetworkMap({
             "text-background-color": "#f4f8f6",
             "text-background-opacity": 1,
             "text-background-padding": "3px",
+          },
+        },
+        {
+          selector: "node.context-node",
+          style: {
+            width: 16,
+            height: 16,
+            "background-color": "#b8cdc2",
+            "border-color": "#6e8a7e",
+            "font-size": 12,
+            color: "#426257",
+            "text-wrap": "wrap",
+            "text-max-width": "80px",
           },
         },
         {
@@ -205,94 +243,225 @@ export function NetworkMap({
             width: 3.5,
             "line-color": "#226252",
             color: "#17463a",
+            "text-rotation": "none",
+            "text-wrap": "wrap",
+            "text-max-width": "105px",
+            "text-margin-y": -12,
           },
         },
         {
-          selector: "edge.neighbor-link",
+          selector: "node.path-column",
           style: {
-            "curve-style": "unbundled-bezier",
-            "control-point-distances": [125],
-            "control-point-weights": [0.5],
-            "text-margin-x": 24,
-            "text-margin-y": -24,
+            "text-halign": "left",
+            "text-valign": "center",
+            "text-margin-x": -9,
+            "text-margin-y": 0,
+            "text-wrap": "wrap",
+            "text-max-width": "105px",
           },
+        },
+        {
+          selector: "edge.path-column",
+          style: { "text-margin-x": 63, "text-margin-y": 0 },
+        },
+        {
+          selector: "edge.context-link",
+          style: { label: "", width: 1, "line-color": "#9db6a9", opacity: 0.6 },
         },
       ],
     });
     core.current = cy;
     cy.nodes().panify();
     cy.on("tap", "node", (event) => select.current(event.target.id()));
+    let morphFrame = 0;
     const fit = () => {
+      cancelAnimationFrame(morphFrame);
+      host.current?.removeAttribute("data-map-moving");
       cy.resize();
       const horizontalRadius = Math.min(
         235,
         Math.max(135, cy.width() / 2 - 20),
       );
-      const verticalRadius = Math.min(144, Math.max(100, cy.height() / 2 - 20));
+      const viewportShare =
+        Number.parseFloat(
+          getComputedStyle(host.current!).getPropertyValue(
+            "--map-clear-height",
+          ),
+        ) / 100 || 1;
+      const clearHeight = cy.height() * viewportShare;
+      const centerShare =
+        Number.parseFloat(
+          getComputedStyle(host.current!).getPropertyValue("--map-center-y"),
+        ) / 100 || 0.5;
+      fitCenter.current = { x: cy.width() / 2, y: cy.height() * centerShare };
+      const verticalRadius = Math.min(144, Math.max(100, clearHeight / 2 - 20));
+      const narrow = cy.width() <= 760;
+      const verticalPath = Boolean(pathOrder && narrow);
+      cy.nodes()
+        .filter((node) => Boolean(pathOrder?.has(node.id())))
+        .toggleClass("path-column", verticalPath);
+      cy.edges(".traced-link").toggleClass("path-column", verticalPath);
       cy.nodes().positions((node) => {
-        if (node.id() === origin) return { x: 0, y: 0 };
-        const angle = angles.get(node.id())!;
+        const id = node.id();
+        const pathIndex = pathOrder?.get(id);
+        if (pathIndex !== undefined && pathOrder) {
+          const offset = pathIndex - (pathOrder.size - 1) / 2;
+          return verticalPath
+            ? { x: 0, y: offset * 62 }
+            : { x: offset * 175, y: 0 };
+        }
+        if (!pathOrder && id === origin) return { x: 0, y: 0 };
+        const contextIndex = backgroundIndices.get(id);
+        if (contextIndex !== undefined) {
+          if (pathOrder) {
+            // Spread additional profiles along both sides of the chain.
+            const side = contextIndex % 2 ? 1 : -1;
+            const slot =
+              Math.floor(contextIndex / 2) -
+              (Math.ceil(background.length / 2) - 1) / 2;
+            const separation = Math.max(
+              narrow ? 68 : 125,
+              Math.ceil(background.length / 2) * 13,
+            );
+            return verticalPath
+              ? { x: side * 137, y: slot * separation }
+              : { x: slot * separation, y: side * verticalRadius };
+          }
+          const angle =
+            (contextIndex * 2 * Math.PI) / background.length - Math.PI / 2;
+          const clearance = Math.max(1.2, background.length / 14);
+          return {
+            x: Math.cos(angle) * horizontalRadius * clearance,
+            y: Math.sin(angle) * verticalRadius * clearance,
+          };
+        }
+        const angle = angles.get(id) ?? 0;
         return {
           x: Math.cos(angle) * horizontalRadius,
           y: Math.sin(angle) * verticalRadius,
         };
       });
-      // Keep the origin at the center and fit both sides of the graph around it.
+      // Fit the radial neighborhood or the entire ordered path around its center.
       const box = cy.elements().boundingBox();
       const width = Math.max(1, Math.abs(box.x1), Math.abs(box.x2)) * 2;
       const height = Math.max(1, Math.abs(box.y1), Math.abs(box.y2)) * 2;
       fittedZoom.current = Math.max(
         0.001,
-        Math.min((cy.width() - 32) / width, (cy.height() - 32) / height, 1.35),
+        Math.min((cy.width() - 32) / width, (clearHeight - 32) / height, 1.35),
       );
       cy.zoom(fittedZoom.current);
-      cy.pan({ x: cy.width() / 2, y: cy.height() / 2 });
+      cy.pan(fitCenter.current);
       cy.userPanningEnabled(false);
       setMagnification(1);
     };
     fitMap.current = fit;
     fit();
-    const previous = camera.current;
-    if (
-      previous?.origin === origin &&
-      previous.destination === destination &&
-      previous.magnification > 1
-    ) {
-      cy.zoom(fittedZoom.current * previous.magnification);
+    function restoreCamera(level: number, offset: { x: number; y: number }) {
+      if (level <= 1) return;
+      cy.zoom(fittedZoom.current * level);
       cy.pan({
-        x: cy.width() / 2 + previous.offset.x,
-        y: cy.height() / 2 + previous.offset.y,
+        x: fitCenter.current.x + offset.x,
+        y: fitCenter.current.y + offset.y,
       });
       cy.userPanningEnabled(true);
-      setMagnification(previous.magnification);
+      setMagnification(level);
+    }
+    const previous = camera.current;
+    if (previous?.origin === origin && previous.destination === destination) {
+      restoreCamera(previous.magnification, previous.offset);
+    }
+    const viewChanged =
+      previous &&
+      (previous.origin !== origin ||
+        previous.destination !== destination ||
+        previous.path !== pathKey);
+    if (
+      viewChanged &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      const pan = cy.pan();
+      const zoom = cy.zoom();
+      const moves = cy
+        .nodes()
+        .toArray()
+        .flatMap((node) => {
+          const prior = previous.positions.get(node.id());
+          if (!prior) return [];
+          const from = {
+            x: (prior.x - pan.x) / zoom,
+            y: (prior.y - pan.y) / zoom,
+          };
+          const to = { ...node.position() };
+          node.position(from);
+          return [{ node, from, to }];
+        });
+      if (moves.length) {
+        const container = host.current;
+        const start = performance.now();
+        container.setAttribute("data-map-moving", "");
+        function morph(time: number) {
+          const progress = Math.min(1, (time - start) / 420);
+          const eased = progress * progress * (3 - 2 * progress);
+          cy.batch(() => {
+            for (const { node, from, to } of moves) {
+              node.position({
+                x: from.x + (to.x - from.x) * eased,
+                y: from.y + (to.y - from.y) * eased,
+              });
+            }
+          });
+          if (progress < 1) morphFrame = requestAnimationFrame(morph);
+          else container.removeAttribute("data-map-moving");
+        }
+        morphFrame = requestAnimationFrame(morph);
+      }
     }
     let observedWidth = cy.width();
     let observedHeight = cy.height();
+    let guideHeight = layoutGuide.current?.clientHeight;
     const observer = new ResizeObserver(() => {
       cy.resize();
-      if (cy.width() !== observedWidth || cy.height() !== observedHeight) {
+      if (
+        cy.width() !== observedWidth ||
+        cy.height() !== observedHeight ||
+        guideHeight !== layoutGuide.current?.clientHeight
+      ) {
+        guideHeight = layoutGuide.current?.clientHeight;
         observedWidth = cy.width();
         observedHeight = cy.height();
+        const level = cy.zoom() / fittedZoom.current;
+        const pan = cy.pan();
+        const offset = {
+          x: pan.x - fitCenter.current.x,
+          y: pan.y - fitCenter.current.y,
+        };
         fit();
+        restoreCamera(level, offset);
       }
     });
     observer.observe(host.current);
+    if (layoutGuide.current) observer.observe(layoutGuide.current);
     return () => {
       camera.current = {
         origin,
         destination,
+        path: pathKey,
+        positions: new Map(
+          cy.nodes().map((node) => [node.id(), node.renderedPosition()]),
+        ),
         magnification: cy.zoom() / fittedZoom.current,
         offset: {
-          x: cy.pan().x - cy.width() / 2,
-          y: cy.pan().y - cy.height() / 2,
+          x: cy.pan().x - fitCenter.current.x,
+          y: cy.pan().y - fitCenter.current.y,
         },
       };
       observer.disconnect();
+      cancelAnimationFrame(morphFrame);
       core.current = null;
       fitMap.current = null;
       cy.destroy();
     };
-  }, [people, links, origin, destination, fontReady]);
+  }, [people, links, origin, destination, path, fontReady]);
 
   useEffect(() => {
     core.current?.nodes().forEach((node) => {
@@ -313,7 +482,7 @@ export function NetworkMap({
     }
     cy.zoom({
       level: fittedZoom.current * next,
-      renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 },
+      renderedPosition: fitCenter.current,
     });
     cy.userPanningEnabled(true);
     setMagnification(next);
@@ -345,8 +514,13 @@ export function NetworkMap({
         <div
           className="network-map"
           role="img"
-          aria-label="Relationship map. Select people with Find a person or use the relationship text beside the map."
+          aria-label={`Relationship map. ${people.length} people. Select people with Find a person or use the relationship text beside the map.`}
           ref={host}
+        />
+        <div
+          className="map-layout-guide"
+          ref={layoutGuide}
+          aria-hidden="true"
         />
         {!magnified && (
           // Cytoscape captures touch gestures. Native clicks here still allow

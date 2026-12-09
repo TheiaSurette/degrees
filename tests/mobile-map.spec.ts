@@ -13,7 +13,7 @@ test("selecting a person exposes named map actions", async ({ page }) => {
   ).toBeInViewport();
 });
 
-test("the relationship view includes links between neighbors", async ({
+test("the relationship view includes links from the whole graph", async ({
   page,
 }) => {
   await page.goto("/");
@@ -21,7 +21,7 @@ test("the relationship view includes links between neighbors", async ({
   const relationships = page.getByRole("list", {
     name: "Visible relationships",
   });
-  await expect(relationships.getByRole("listitem")).toHaveCount(5);
+  await expect(relationships.getByRole("listitem")).toHaveCount(7);
   const choir = relationships
     .getByRole("listitem")
     .filter({ hasText: "choir friends" });
@@ -70,8 +70,8 @@ test("tapping Jules on the mobile map keeps the actions in view", async ({
   const bounds = (await map.boundingBox())!;
   // Jules is the upper-right node in Maya's demo neighborhood.
   await page.touchscreen.tap(
-    bounds.x + bounds.width * 0.82,
-    bounds.y + bounds.height * 0.19,
+    bounds.x + bounds.width * 0.83,
+    bounds.y + bounds.height * 0.37,
   );
   const selection = page.getByRole("group", { name: "Selected profile" });
   await expect(selection).toContainText("Jules Rivera");
@@ -102,7 +102,7 @@ test("clearing unmatched search retains selection and returns focus", async ({
   ).toContainText("Sam Ortiz");
 });
 
-test("touch scrolling at fit and panning when zoomed remain separate", async ({
+test("the full-screen map pans by touch only when zoomed", async ({
   page,
   isMobile,
 }) => {
@@ -131,12 +131,11 @@ test("touch scrolling at fit and panning when zoomed remain separate", async ({
       touchPoints: [],
     });
   };
-  // Give the page scroll room even when fonts and padding fit at this height.
-  await page.getByRole("button", { name: "View relationships" }).click();
-  await page.evaluate(() => scrollTo(0, 0));
-  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
   await swipe(-90);
-  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  await expect(
+    page.getByRole("group", { name: "Selected profile" }),
+  ).toHaveCount(0);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
 
   await page.getByRole("button", { name: "Zoom in" }).click();
   const beforePan = await map.screenshot();
@@ -156,6 +155,7 @@ test("forced colors still distinguish a selected profile", async ({ page }) => {
   await page.getByRole("textbox", { name: "Find a person" }).fill("Jules");
   const row = page.getByRole("button", { name: /Jules Rivera @jules/ });
   await row.click();
+  await page.getByRole("button", { name: "Browse people" }).click();
   await expect(row).toHaveAttribute("aria-pressed", "true");
   await expect(row).toHaveCSS("border-top-width", "2px");
   await expect(row).not.toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");

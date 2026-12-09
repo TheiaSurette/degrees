@@ -13,6 +13,8 @@ async function openMap(page: Page) {
 }
 
 async function expectRenderedMap(map: Locator, name: string) {
+  await map.page().mouse.move(0, 0);
+  await expect(map).not.toHaveAttribute("data-map-moving");
   await map.evaluate(async () => {
     await document.fonts.ready;
     await new Promise<void>((resolve) => {
@@ -27,14 +29,14 @@ async function selectSam(page: Page) {
   await page.getByRole("button", { name: /Sam Ortiz @sam/ }).click();
 }
 
-test("Maya's neighborhood keeps the neighbor link clear of the origin", async ({
+test("Maya's neighborhood labels only her direct relationships", async ({
   page,
 }) => {
   const map = await openMap(page);
   await expectRenderedMap(map, "maya-neighborhood.png");
 });
 
-test("the path through Jules shows both relationship labels", async ({
+test("the path through Jules labels the chain and keeps the whole graph visible", async ({
   page,
 }) => {
   const map = await openMap(page);
@@ -43,7 +45,16 @@ test("the path through Jules shows both relationship labels", async ({
   await expect(
     page.getByRole("heading", { name: "2 degrees of separation" }),
   ).toBeVisible();
-  await expect(page.locator(".details")).toContainText("Jules Rivera");
+  await page.getByRole("button", { name: "2 degrees of separation" }).click();
+  await expect(
+    page.getByRole("list", { name: "People on this path" }),
+  ).toContainText("Jules Rivera");
+  await page
+    .getByRole("list", { name: "People on this path" })
+    .locator("img")
+    .evaluateAll((images) =>
+      Promise.all(images.map((image) => (image as HTMLImageElement).decode())),
+    );
   await expectRenderedMap(map, "maya-jules-sam.png");
 });
 

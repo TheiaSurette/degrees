@@ -69,6 +69,7 @@ describe("graph snapshot access", () => {
         authUserId,
         name: "Sam Ortiz",
         handle: "sam",
+        avatarUrl: "https://example.test/sam.png",
       });
       const maya = await db.insert("profiles", {
         authUserId: "maya-sign-in",
@@ -109,7 +110,12 @@ describe("graph snapshot access", () => {
     expect(graph).toEqual({
       viewer: sam,
       people: expect.arrayContaining([
-        { id: sam, name: "Sam Ortiz", handle: "sam" },
+        {
+          id: sam,
+          name: "Sam Ortiz",
+          handle: "sam",
+          avatarUrl: "https://example.test/sam.png",
+        },
         { id: maya, name: "Maya Chen", handle: "maya" },
         { id: jules, name: "Jules Rivera", handle: "jules" },
         { id: alex, name: "Alex Morgan", handle: "alex" },

@@ -3,7 +3,16 @@ test("search, trace alternate routes, recenter and return home", async ({
   page,
 }) => {
   await page.goto("/");
-  await expect(page.locator("canvas").first()).toBeVisible();
+  const map = page.getByRole("img", { name: /relationship map/i });
+  await expect(map.locator("canvas").first()).toBeVisible();
+  const bounds = await map.boundingBox();
+  const viewport = page.viewportSize()!;
+  expect(bounds).toMatchObject({
+    x: 0,
+    y: 0,
+    width: viewport.width,
+    height: viewport.height,
+  });
   const search = page.getByRole("textbox", { name: "Find a person" });
   await search.fill("@sam");
   await page.getByRole("button", { name: /Sam Ortiz @sam/ }).click();
@@ -13,12 +22,33 @@ test("search, trace alternate routes, recenter and return home", async ({
   await expect(
     page.getByRole("heading", { name: "2 degrees of separation" }),
   ).toBeVisible();
-  await expect(page.locator(".details")).toContainText("Jules Rivera");
+  const degrees = page.getByRole("button", { name: "2 degrees of separation" });
+  await expect(degrees).toHaveAttribute("aria-expanded", "false");
+  await expect(
+    page.getByRole("list", { name: "People on this path" }),
+  ).toHaveCount(0);
   await expect(
     page.getByRole("heading", { name: "Maya Chen → Sam Ortiz" }),
   ).toBeFocused();
+  await degrees.press("Enter");
+  const itinerary = page.getByRole("list", { name: "People on this path" });
+  await expect(itinerary.getByRole("button")).toHaveText([
+    /Maya Chen$/,
+    /Jules Rivera$/,
+    /Sam Ortiz$/,
+  ]);
+  await expect(itinerary.locator(".itinerary-relationship")).toHaveText([
+    "bandmates",
+    "studio mates",
+  ]);
+  await expect(itinerary.locator("img")).toHaveCount(3);
+  await expect(
+    itinerary.getByRole("button", { name: "Jules Rivera" }),
+  ).toHaveCSS("text-decoration-line", "none");
   await page.getByRole("button", { name: "Show another path" }).click();
-  await expect(page.locator(".details")).toContainText("Alex Morgan");
+  await expect(itinerary).toContainText("Alex Morgan");
+  await degrees.press("Enter");
+  await expect(itinerary).toHaveCount(0);
   await page
     .getByRole("button", { name: "Center on Sam Ortiz" })
     .press("Enter");
@@ -29,9 +59,35 @@ test("search, trace alternate routes, recenter and return home", async ({
   await page.getByRole("button", { name: "Back to me" }).press("Enter");
   await expect(page.getByRole("heading", { name: "Maya Chen" })).toBeFocused();
   await expect(page.getByRole("button", { name: "Back to me" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Browse people" }).click();
+  const imani = page.getByRole("button", { name: /Imani Reed @imani/ });
+  await expect(imani.locator(".avatar")).toHaveText("IR");
+  await expect(imani.locator("img")).toHaveCount(0);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+});
+
+test("switching graph views animates unless reduced motion is requested", async ({
+  page,
+}) => {
+  const map = page.getByRole("img", { name: /Relationship map/ });
+  await page.goto("/");
+  await expect(map.locator("canvas").first()).toBeVisible();
+  await expect(map).toHaveAccessibleName(/7 people/);
+  await page.getByRole("textbox", { name: "Find a person" }).fill("@sam");
+  await page.getByRole("button", { name: /Sam Ortiz @sam/ }).click();
+  await page.getByRole("button", { name: "Trace path to Sam Ortiz" }).click();
+  await expect(map).toHaveAttribute("data-map-moving", "");
+  await expect(map).not.toHaveAttribute("data-map-moving");
+  await expect(map).toHaveAccessibleName(/7 people/);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("button", { name: "Back to me" }).click();
+  await expect(page.getByRole("heading", { name: "Maya Chen" })).toBeFocused();
+  await expect(map.locator("canvas").first()).toBeVisible();
+  await expect(map).not.toHaveAttribute("data-map-moving");
+  await expect(map).toHaveAccessibleName(/7 people/);
 });
