@@ -1,4 +1,11 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Check, LocateFixed, Route, Search } from "lucide-react";
 import { Button } from "./ui/button";
 import { NetworkMap } from "./map";
@@ -32,6 +39,7 @@ export function Explorer({
   const searchInput = useRef<HTMLInputElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const actions = useRef<HTMLDivElement>(null);
+  const focusedProfileButton = useRef<HTMLButtonElement>(null);
   const directoryId = useId();
   const relationshipsId = useId();
 
@@ -87,6 +95,17 @@ export function Explorer({
   const dest = currentTrace?.destination;
   const { path, alternative, wraps } = currentTrace?.route ?? {};
 
+  useLayoutEffect(() => {
+    const button = focusedProfileButton.current;
+    // Recover focus when a live graph update removes its current endpoint.
+    if (button && !button.isConnected) {
+      focusedProfileButton.current = null;
+      if (document.activeElement === document.body) {
+        resultHeading.current?.focus({ preventScroll: true });
+      }
+    }
+  });
+
   const center = (id: string) => {
     setOrigin(id);
     setSelected(undefined);
@@ -132,13 +151,18 @@ export function Explorer({
     (p.name + " @" + p.handle).toLowerCase().includes(query),
   );
   const selectedProfile = people.find((p) => p.id === selected);
-  function selectProfile(id: string, revealActions = false) {
+  function selectProfile(id: string, moveFocus = false) {
     setSelected(id);
-    if (revealActions) {
-      requestAnimationFrame(() =>
-        actions.current?.scrollIntoView({ block: "nearest" }),
-      );
-    }
+    requestAnimationFrame(() => {
+      const row = actions.current;
+      row?.scrollIntoView({ block: "nearest" });
+      if (moveFocus && row) {
+        const firstAction = row.querySelector<HTMLButtonElement>(
+          "button:not(:disabled)",
+        );
+        (firstAction ?? row).focus({ preventScroll: true });
+      }
+    });
   }
   function traceToSelected() {
     if (!selectedProfile) return;
@@ -150,7 +174,15 @@ export function Explorer({
       <button
         type="button"
         aria-pressed={selected === id}
-        onClick={() => selectProfile(id, true)}
+        onFocus={(event) => {
+          focusedProfileButton.current = event.currentTarget;
+        }}
+        onBlur={(event) => {
+          if (event.currentTarget.isConnected) {
+            focusedProfileButton.current = null;
+          }
+        }}
+        onClick={(event) => selectProfile(id, event.detail === 0)}
       >
         {person(id).name}
       </button>
@@ -210,7 +242,7 @@ export function Explorer({
                 type="button"
                 key={p.id}
                 aria-pressed={selected === p.id}
-                onClick={() => selectProfile(p.id, true)}
+                onClick={() => selectProfile(p.id)}
               >
                 <b className="avatar" aria-hidden="true">
                   {p.name
@@ -264,6 +296,7 @@ export function Explorer({
               className="actions"
               aria-label="Selected profile"
               role="group"
+              tabIndex={-1}
             >
               <p>
                 <strong>{selectedProfile.name}</strong>{" "}
@@ -333,7 +366,7 @@ export function Explorer({
             origin={origin}
             selected={selected}
             destination={dest}
-            onSelect={(id) => selectProfile(id, true)}
+            onSelect={selectProfile}
           >
             <div className="map-relationship-tools">
               <span>

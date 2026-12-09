@@ -27,7 +27,8 @@ button:disabled {
   cursor: default;
 }
 button:focus-visible,
-input:focus-visible {
+input:focus-visible,
+.actions:focus-visible {
   outline: 3px solid #519780;
   outline-offset: 2px;
 }

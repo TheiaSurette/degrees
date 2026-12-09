@@ -30,6 +30,10 @@ test("the relationship view includes links between neighbors", async ({
   await expect(
     page.getByRole("group", { name: "Selected profile" }),
   ).toContainText("Imani Reed");
+  await choir.getByRole("button", { name: "Jules Rivera" }).press("Enter");
+  await expect(
+    page.getByRole("button", { name: "Center on Jules Rivera" }),
+  ).toBeFocused();
 });
 
 test("the map offers zoom and fits again on a narrow screen", async ({

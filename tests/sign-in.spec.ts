@@ -3,8 +3,16 @@ import { expect, test } from "@playwright/test";
 test("a successful code request announces delivery and focuses the code field", async ({
   page,
 }) => {
-  await page.route("**/api/auth/email-otp/send-verification-otp", (route) =>
-    route.fulfill({ json: { success: true } }),
+  let releaseResponse!: () => void;
+  const sendResponse = new Promise<void>((resolve) => {
+    releaseResponse = resolve;
+  });
+  await page.route(
+    "**/api/auth/email-otp/send-verification-otp",
+    async (route) => {
+      await sendResponse;
+      await route.fulfill({ json: { success: true } });
+    },
   );
   await page.goto("/");
   await page.getByRole("link", { name: "Member sign-in" }).click();
@@ -17,6 +25,11 @@ test("a successful code request announces delivery and focuses the code field", 
   await email.press("Tab");
   await expect(page.getByRole("button", { name: "Send code" })).toBeFocused();
   await page.keyboard.press("Enter");
+  try {
+    await expect(email).not.toBeEditable();
+  } finally {
+    releaseResponse();
+  }
 
   const code = page.getByRole("textbox", { name: "Email code" });
   await expect(code).toBeFocused();
@@ -25,4 +38,9 @@ test("a successful code request announces delivery and focuses the code field", 
   );
   await page.keyboard.type("123456");
   await expect(code).toHaveValue("123456");
+  await page
+    .getByRole("button", { name: "Change email or resend" })
+    .press("Enter");
+  await expect(email).toBeFocused();
+  await expect(email).toBeEditable();
 });

@@ -157,3 +157,27 @@ test("explicitly tracing an isolated destination announces the result", async ({
     "No connection yet between Maya Chen and Robin Lee.",
   );
 });
+
+test("a live reroute recovers focus when a focused itinerary profile disappears", async ({
+  page,
+}) => {
+  await choosePathThroughAlex(page);
+  const alex = page
+    .locator(".itinerary")
+    .getByRole("button", { name: "Alex Morgan" });
+  await alex.press("Enter");
+  await expect(
+    page.getByRole("button", { name: "Center on Alex Morgan" }),
+  ).toBeFocused();
+  await alex.focus();
+  await page.evaluate(() => window.scrollTo(0, 40));
+  const scrollBefore = await page.evaluate(() => scrollY);
+  await updateGraph(
+    page,
+    demo.links.filter((link) => !(link.a === "alex" && link.b === "sam")),
+  );
+  await expect(
+    page.getByRole("heading", { name: "Maya Chen → Sam Ortiz" }),
+  ).toBeFocused();
+  expect(await page.evaluate(() => scrollY)).toBe(scrollBefore);
+});

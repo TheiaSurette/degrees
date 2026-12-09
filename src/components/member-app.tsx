@@ -29,6 +29,7 @@ function Session() {
     [sent, setSent] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const emailInput = useRef<HTMLInputElement>(null);
   const codeInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -78,10 +79,11 @@ function Session() {
         <label>
           Email address
           <input
+            ref={emailInput}
             required
             type="email"
             autoComplete="email"
-            readOnly={sent}
+            readOnly={sent || busy}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
@@ -107,6 +109,7 @@ function Session() {
             onClick={() => {
               setSent(false);
               setOtp("");
+              emailInput.current?.focus();
             }}
           >
             Change email or resend

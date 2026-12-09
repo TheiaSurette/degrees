@@ -4,7 +4,7 @@ An MIT-licensed relationship map for communities. Each fork owns one graph. The 
 
 ## Run the demo
 
-Use Node 22.12+ and pnpm 10.12.1. Run `pnpm install --frozen-lockfile` and `pnpm dev`, then open the URL Vite prints. Search for Sam, choose **Show path from Maya**, and switch between routes. **Center map here** explores Sam’s neighborhood.
+Use Node 22.12+ and pnpm 10.12.1. Run `pnpm install --frozen-lockfile` and `pnpm dev`, then open the URL Vite prints. Search for Sam, choose **Trace path to Sam Ortiz**, and switch between routes. **Center on Sam Ortiz** explores Sam’s neighborhood.
 
 ## Make it yours
 
