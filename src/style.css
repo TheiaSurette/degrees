@@ -254,7 +254,10 @@ p {
 }
 .relationship-list li {
   border-top: 1px solid #d9e2dc;
-  padding-block: 4px;
+  padding-block: 5px;
+}
+.relationship-list {
+  font-size: 14px;
 }
 @media (forced-colors: active) {
   .directory button[aria-pressed="true"] {
@@ -554,7 +557,7 @@ p {
   list-style: none;
   font-size: 14px;
 }
-.atlas .path-summary .itinerary button {
+.atlas .details .profile-button {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -565,14 +568,24 @@ p {
   text-align: left;
   text-decoration: none;
 }
-.atlas .itinerary button:hover,
-.atlas .itinerary button[aria-pressed="true"] {
+.atlas .profile-button:hover,
+.atlas .profile-button[aria-pressed="true"] {
   background: #e5eee6;
 }
-.atlas .itinerary button[aria-pressed="true"] {
+.atlas .profile-button[aria-pressed="true"] {
   box-shadow: inset 0 0 0 1px currentColor;
 }
-.itinerary-relationship {
+@media (forced-colors: active) {
+  .atlas .profile-button[aria-pressed="true"]:not(:focus-visible) {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+}
+.profile-button-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.relationship-label {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -582,8 +595,8 @@ p {
   text-align: center;
   overflow-wrap: anywhere;
 }
-.itinerary-relationship::before,
-.itinerary-relationship::after {
+.relationship-label::before,
+.relationship-label::after {
   content: "";
   flex: 1 0 8px;
   border-top: 1px solid #b3c7ba;

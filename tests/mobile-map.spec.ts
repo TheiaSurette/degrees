@@ -13,7 +13,7 @@ test("selecting a person exposes named map actions", async ({ page }) => {
   ).toBeInViewport();
 });
 
-test("the relationship view includes links from the whole graph", async ({
+test("the relationship card follows the labels in the current view", async ({
   page,
 }) => {
   await page.goto("/");
@@ -21,19 +21,49 @@ test("the relationship view includes links from the whole graph", async ({
   const relationships = page.getByRole("list", {
     name: "Visible relationships",
   });
-  await expect(relationships.getByRole("listitem")).toHaveCount(7);
-  const choir = relationships
+  const labels = relationships.locator(".relationship-label");
+  await expect(labels).toHaveText([
+    "bandmates",
+    "former coworkers",
+    "neighbors",
+    "book club",
+  ]);
+  const bandmates = relationships
     .getByRole("listitem")
-    .filter({ hasText: "choir friends" });
-  await expect(choir).toContainText("Jules Rivera");
-  await choir.getByRole("button", { name: "Imani Reed" }).click();
+    .filter({ hasText: "bandmates" });
+  const jules = bandmates.getByRole("button", { name: "Jules Rivera" });
+  await expect(jules.locator("img")).toBeVisible();
+  await expect(jules).toHaveCSS("text-decoration-line", "none");
+  const imani = relationships.getByRole("button", { name: "Imani Reed" });
+  await expect(imani.locator(".avatar")).toHaveText("IR");
+  await imani.click();
   await expect(
     page.getByRole("group", { name: "Selected profile" }),
   ).toContainText("Imani Reed");
-  await choir.getByRole("button", { name: "Jules Rivera" }).press("Enter");
-  await expect(
-    page.getByRole("button", { name: "Center on Jules Rivera" }),
-  ).toBeFocused();
+  await jules.press("Enter");
+  const center = page.getByRole("button", { name: "Center on Jules Rivera" });
+  await expect(center).toBeFocused();
+  await center.click();
+  await expect(labels).toHaveText([
+    "bandmates",
+    "choir friends",
+    "studio mates",
+  ]);
+
+  await page.getByRole("button", { name: "Back to me" }).click();
+  await page.getByRole("textbox", { name: "Find a person" }).fill("@sam");
+  await page.getByRole("button", { name: /Sam Ortiz @sam/ }).click();
+  await page.getByRole("button", { name: "Trace path to Sam Ortiz" }).click();
+  await page.getByRole("button", { name: "View relationships" }).click();
+  await expect(labels).toHaveText(["bandmates", "studio mates"]);
+  await page.getByRole("button", { name: "Show another path" }).click();
+  await expect(labels).toHaveText(["former coworkers", "cycling club"]);
+
+  await page.getByRole("textbox", { name: "Find a person" }).fill("@robin");
+  await page.getByRole("button", { name: /Robin Lee @robin/ }).click();
+  await page.getByRole("button", { name: "Center on Robin Lee" }).click();
+  await expect(page.getByText("No visible relationships yet.")).toBeVisible();
+  await expect(relationships).toHaveCount(0);
 });
 
 test("the map offers zoom and fits again on a narrow screen", async ({
@@ -59,7 +89,7 @@ test("the map offers zoom and fits again on a narrow screen", async ({
   ).toBeLessThanOrEqual(320);
 });
 
-test("tapping Jules opens the actions without changing the map camera", async ({
+test("tapping Jules and then empty map space preserves the camera", async ({
   page,
   isMobile,
 }) => {
@@ -87,7 +117,10 @@ test("tapping Jules opens the actions without changing the map camera", async ({
     selection.getByRole("button", { name: "Trace path to Jules Rivera" }),
   ).toBeInViewport();
   await expect(layoutGuide).toHaveCSS("height", fittedHeight);
-  await selection.getByRole("button", { name: "Close selection" }).tap();
+  await page.touchscreen.tap(
+    bounds.x + bounds.width * 0.06,
+    bounds.y + bounds.height * 0.48,
+  );
   await expect(selection).toHaveCount(0);
   await expect(layoutGuide).toHaveCSS("height", fittedHeight);
 });
@@ -204,6 +237,17 @@ test("dragging and wheel zoom work from the fitted desktop view", async ({
   await page.mouse.wheel(0, -210);
   await expect(zoomOut).toBeEnabled();
   await expect(fit).toBeEnabled();
+
+  await page.getByRole("textbox", { name: "Find a person" }).fill("@jules");
+  await page.getByRole("button", { name: /Jules Rivera @jules/ }).click();
+  const selection = page.getByRole("group", { name: "Selected profile" });
+  await expect(selection).toBeVisible();
+  const bounds = (await map.boundingBox())!;
+  await page.mouse.click(bounds.x + 25, bounds.y + bounds.height / 2);
+  await expect(selection).toHaveCount(0);
+  await expect(zoomOut).toBeEnabled();
+  await expect(fit).toBeEnabled();
+
   await fit.click();
   await expect(fit).toBeDisabled();
   await expect(zoomOut).toBeDisabled();

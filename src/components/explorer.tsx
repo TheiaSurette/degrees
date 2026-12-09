@@ -144,14 +144,27 @@ export function Explorer({
       path?.slice(1).map((id, index) => between(links, path[index], id)) ?? [],
     [path, links],
   );
+  const labeledLinks = useMemo(
+    () =>
+      new Set(
+        path
+          ? pathLinks.filter((link) => link !== undefined)
+          : links.filter(({ a, b }) => a === origin || b === origin),
+      ),
+    [path, pathLinks, links, origin],
+  );
+  const visibleRelationships = [...labeledLinks].filter(({ labels }) =>
+    labels.some((label) => label.trim()),
+  );
   const query = search.toLowerCase().trim();
   const list = people.filter((p) =>
     (p.name + " @" + p.handle).toLowerCase().includes(query),
   );
   const selectedProfile = people.find((p) => p.id === selected);
   const directoryOpen = browsePeople;
-  function selectProfile(id: string, moveFocus = false) {
+  function selectProfile(id: string | undefined, moveFocus = false) {
     setSelected(id);
+    if (id === undefined) return;
     setBrowsePeople(false);
     setSearch("");
     requestAnimationFrame(() => {
@@ -173,11 +186,12 @@ export function Explorer({
     showPath(selectedProfile.id);
     setNavigationCount((count) => count + 1);
   }
-  function profileButton(id: string, showAvatar = false) {
+  function profileButton(id: string) {
     const profile = person(id);
     return (
       <button
         type="button"
+        className="profile-button"
         aria-pressed={selected === id}
         onFocus={(event) => {
           focusedProfileButton.current = event.currentTarget;
@@ -189,8 +203,8 @@ export function Explorer({
         }}
         onClick={(event) => selectProfile(id, event.detail === 0)}
       >
-        {showAvatar && <ProfileAvatar person={profile} isDemo={isDemo} />}
-        {profile.name}
+        <ProfileAvatar person={profile} isDemo={isDemo} />
+        <span className="profile-button-name">{profile.name}</span>
       </button>
     );
   }
@@ -396,9 +410,9 @@ export function Explorer({
                   >
                     {path.map((id, index) => (
                       <li key={id}>
-                        {profileButton(id, true)}
+                        {profileButton(id)}
                         {pathLinks[index] && (
-                          <span className="itinerary-relationship">
+                          <span className="relationship-label">
                             {pathLinks[index].labels.join(", ")}
                           </span>
                         )}
@@ -414,15 +428,18 @@ export function Explorer({
             >
               <div id={relationshipsId}>
                 <h3>Visible relationships</h3>
-                {links.length ? (
+                {visibleRelationships.length ? (
                   <ul
                     className="relationship-list"
+                    role="list"
                     aria-label="Visible relationships"
                   >
-                    {links.map(({ a, b, labels }) => (
+                    {visibleRelationships.map(({ a, b, labels }) => (
                       <li key={JSON.stringify([a, b])}>
                         {profileButton(a)}
-                        <span> — {labels.join(", ")} — </span>
+                        <span className="relationship-label">
+                          {labels.join(", ")}
+                        </span>
                         {profileButton(b)}
                       </li>
                     ))}
@@ -436,6 +453,7 @@ export function Explorer({
           <NetworkMap
             people={people}
             links={links}
+            labeledLinks={labeledLinks}
             origin={origin}
             selected={selected}
             destination={dest}
