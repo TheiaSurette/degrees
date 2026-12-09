@@ -43,7 +43,10 @@ test("the path through Jules shows both relationship labels", async ({
   await expect(
     page.getByRole("heading", { name: "2 degrees of separation" }),
   ).toBeVisible();
-  await expect(page.locator(".details")).toContainText("Jules Rivera");
+  await page.getByRole("button", { name: "2 degrees of separation" }).click();
+  await expect(
+    page.getByRole("list", { name: "People on this path" }),
+  ).toContainText("Jules Rivera");
   await expectRenderedMap(map, "maya-jules-sam.png");
 });
 

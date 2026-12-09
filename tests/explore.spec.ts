@@ -22,12 +22,25 @@ test("search, trace alternate routes, recenter and return home", async ({
   await expect(
     page.getByRole("heading", { name: "2 degrees of separation" }),
   ).toBeVisible();
-  await expect(page.locator(".details")).toContainText("Jules Rivera");
+  const degrees = page.getByRole("button", { name: "2 degrees of separation" });
+  await expect(degrees).toHaveAttribute("aria-expanded", "false");
+  await expect(
+    page.getByRole("list", { name: "People on this path" }),
+  ).toHaveCount(0);
   await expect(
     page.getByRole("heading", { name: "Maya Chen → Sam Ortiz" }),
   ).toBeFocused();
+  await degrees.press("Enter");
+  const itinerary = page.getByRole("list", { name: "People on this path" });
+  await expect(itinerary.getByRole("listitem")).toHaveText([
+    "Maya Chenbandmates",
+    "Jules Riverastudio mates",
+    "Sam Ortiz",
+  ]);
   await page.getByRole("button", { name: "Show another path" }).click();
-  await expect(page.locator(".details")).toContainText("Alex Morgan");
+  await expect(itinerary).toContainText("Alex Morgan");
+  await degrees.press("Enter");
+  await expect(itinerary).toHaveCount(0);
   await page
     .getByRole("button", { name: "Center on Sam Ortiz" })
     .press("Enter");

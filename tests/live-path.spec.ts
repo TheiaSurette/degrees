@@ -29,6 +29,7 @@ async function choosePathThroughAlex(page: Page) {
   await expect(page.getByRole("status", { name: "Path feedback" })).toHaveText(
     "2 degrees of separation. Maya Chen → Jules Rivera → Sam Ortiz.",
   );
+  await page.getByRole("button", { name: "2 degrees of separation" }).click();
   await page.getByRole("button", { name: "Show another path" }).click();
   await expect(page.getByRole("status", { name: "Path feedback" })).toHaveText(
     "2 degrees of separation. Maya Chen → Alex Morgan → Sam Ortiz.",

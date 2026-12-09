@@ -6,7 +6,15 @@ import {
   useRef,
   useState,
 } from "react";
-import { Check, LocateFixed, Route, Search, Users, X } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  LocateFixed,
+  Route,
+  Search,
+  Users,
+  X,
+} from "lucide-react";
 import { Button } from "./ui/button";
 import { NetworkMap } from "./map";
 import {
@@ -35,6 +43,7 @@ export function Explorer({
   const [search, setSearch] = useState("");
   const [browsePeople, setBrowsePeople] = useState(false);
   const [relationshipsOpen, setRelationshipsOpen] = useState(false);
+  const [itineraryOpen, setItineraryOpen] = useState(false);
   const [navigationCount, setNavigationCount] = useState(0);
   const searchInput = useRef<HTMLInputElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
@@ -42,6 +51,7 @@ export function Explorer({
   const focusedProfileButton = useRef<HTMLButtonElement>(null);
   const directoryId = useId();
   const relationshipsId = useId();
+  const itineraryId = useId();
 
   useEffect(() => {
     if (navigationCount > 0) {
@@ -109,6 +119,7 @@ export function Explorer({
     setOrigin(id);
     setSelected(undefined);
     setTrace(undefined);
+    setItineraryOpen(false);
     setSearch("");
     setBrowsePeople(false);
     setNavigationCount((count) => count + 1);
@@ -167,6 +178,7 @@ export function Explorer({
   }
   function traceToSelected() {
     if (!selectedProfile) return;
+    if (selectedProfile.id !== dest) setItineraryOpen(false);
     showPath(selectedProfile.id);
     setNavigationCount((count) => count + 1);
   }
@@ -192,6 +204,7 @@ export function Explorer({
   return (
     <main
       className="atlas"
+      data-itinerary-open={Boolean(path && itineraryOpen)}
       data-showing-details={Boolean(
         dest || selectedProfile || relationshipsOpen,
       )}
@@ -360,20 +373,21 @@ export function Explorer({
             {dest && (
               <div className="details path-summary">
                 <h3>
-                  {path ? degreesOfSeparation(path) : "No connection yet"}
+                  {path ? (
+                    <button
+                      type="button"
+                      className="itinerary-toggle"
+                      aria-expanded={itineraryOpen}
+                      aria-controls={itineraryId}
+                      onClick={() => setItineraryOpen(!itineraryOpen)}
+                    >
+                      {degreesOfSeparation(path)}
+                      <ChevronDown aria-hidden="true" size={17} />
+                    </button>
+                  ) : (
+                    "No connection yet"
+                  )}
                 </h3>
-                {path && (
-                  <p className="itinerary">
-                    {path.map((id, i) => (
-                      <span key={id}>
-                        {i > 0 && (
-                          <em> — {edges[i - 1]?.labels.join(", ")} — </em>
-                        )}
-                        {profileButton(id)}
-                      </span>
-                    ))}
-                  </p>
-                )}
                 {(alternative || alternativeFocused) && (
                   <Button
                     variant={wraps ? "ghost" : "outline"}
@@ -386,6 +400,25 @@ export function Explorer({
                   >
                     {wraps ? "Show first path" : "Show another path"}
                   </Button>
+                )}
+                {path && (
+                  <ol
+                    id={itineraryId}
+                    className="itinerary"
+                    aria-label="People on this path"
+                    hidden={!itineraryOpen}
+                  >
+                    {path.map((id, index) => (
+                      <li key={id}>
+                        {profileButton(id)}
+                        {edges[index] && (
+                          <span className="itinerary-relationship">
+                            {edges[index].labels.join(", ")}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
                 )}
               </div>
             )}

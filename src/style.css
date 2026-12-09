@@ -238,9 +238,6 @@ p {
   border-top: 1px solid #d9e2dc;
   padding-block: 4px;
 }
-.itinerary em {
-  font-style: normal;
-}
 @media (forced-colors: active) {
   .directory button[aria-pressed="true"] {
     border-color: ButtonText;
@@ -515,12 +512,39 @@ p {
   font-size: 15px;
   margin-block: 0;
 }
+.atlas .path-summary .itinerary-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  color: #233e42;
+  text-decoration: none;
+  border-radius: 5px;
+  text-align: left;
+}
+.itinerary-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
 .atlas .path-summary .itinerary {
-  font-size: 13px;
   margin: 0;
+  padding: 4px 0 2px 10px;
+  border-top: 1px solid #d2ded6;
+  list-style: none;
+  font-size: 14px;
 }
 .atlas .path-summary .itinerary button {
-  min-height: 26px;
+  min-height: 30px;
+  font-weight: 650;
+  text-align: left;
+  text-underline-offset: 3px;
+}
+.itinerary-relationship {
+  display: block;
+  color: #526960;
+  border-inline-start: 1px solid #b3c7ba;
+  margin-inline-start: 7px;
+  padding: 2px 0 2px 10px;
+  font-size: 12px;
 }
 @media (max-width: 760px) {
   .atlas .actions {
@@ -558,5 +582,12 @@ p {
   .atlas[data-showing-details="true"] .map-viewport {
     --map-clear-height: 27%;
     --map-center-y: 42%;
+  }
+}
+
+@media (max-width: 760px) and (min-height: 701px) {
+  .atlas[data-itinerary-open="true"] .map-viewport {
+    --map-clear-height: 30%;
+    --map-center-y: 43%;
   }
 }
