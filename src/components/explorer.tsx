@@ -450,6 +450,7 @@ export function Explorer({
             origin={origin}
             selected={selected}
             destination={dest}
+            path={path}
             onSelect={selectProfile}
           >
             <div className="map-relationship-tools">

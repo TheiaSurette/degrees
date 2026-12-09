@@ -21,6 +21,7 @@ export function NetworkMap({
   onSelect,
   selected,
   destination,
+  path,
   children,
 }: {
   people: Person[];
@@ -29,6 +30,7 @@ export function NetworkMap({
   onSelect: (id: string) => void;
   selected?: string;
   destination?: string;
+  path?: string[];
   children?: ReactNode;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -67,6 +69,7 @@ export function NetworkMap({
 
   useEffect(() => {
     if (!host.current || !fontReady) return;
+    const pathOrder = path && new Map(path.map((id, index) => [id, index]));
     const neighbors = people.filter((p) => p.id !== origin);
     const angles = new Map(
       neighbors.map((p, index) => [
@@ -91,7 +94,7 @@ export function NetworkMap({
             p.id === origin ? "origin" : "",
             p.id === destination ? "destination" : "",
             p.id === currentSelection.current ? "selected-profile" : "",
-            p.id !== origin && Math.sin(angles.get(p.id)!) < 0
+            !pathOrder && p.id !== origin && Math.sin(angles.get(p.id)!) < 0
               ? "above-origin"
               : "",
           ].join(" "),
@@ -101,12 +104,13 @@ export function NetworkMap({
             e.a === origin ? e.b : e.b === origin ? e.a : undefined;
           return {
             classes: [
-              adjacent
-                ? Math.cos(angles.get(adjacent)!) < 0
-                  ? "link-left"
-                  : "link-right"
-                : "neighbor-link",
-              destination ? "traced-link" : "",
+              pathOrder
+                ? "traced-link"
+                : adjacent
+                  ? Math.cos(angles.get(adjacent)!) < 0
+                    ? "link-left"
+                    : "link-right"
+                  : "neighbor-link",
             ].join(" "),
             data: {
               id: "edge-" + e.a + "-" + e.b,
@@ -207,7 +211,26 @@ export function NetworkMap({
             width: 3.5,
             "line-color": "#226252",
             color: "#17463a",
+            "text-rotation": "none",
+            "text-wrap": "wrap",
+            "text-max-width": "105px",
+            "text-margin-y": -12,
           },
+        },
+        {
+          selector: "node.path-column",
+          style: {
+            "text-halign": "left",
+            "text-valign": "center",
+            "text-margin-x": -9,
+            "text-margin-y": 0,
+            "text-wrap": "wrap",
+            "text-max-width": "105px",
+          },
+        },
+        {
+          selector: "edge.path-column",
+          style: { "text-margin-x": 63, "text-margin-y": 0 },
         },
         {
           selector: "edge.neighbor-link",
@@ -243,7 +266,15 @@ export function NetworkMap({
         ) / 100 || 0.5;
       fitCenter.current = { x: cy.width() / 2, y: cy.height() * centerShare };
       const verticalRadius = Math.min(144, Math.max(100, clearHeight / 2 - 20));
+      const verticalPath = Boolean(pathOrder && cy.width() <= 760);
+      cy.elements().toggleClass("path-column", verticalPath);
       cy.nodes().positions((node) => {
+        if (pathOrder) {
+          const offset = pathOrder.get(node.id())! - (pathOrder.size - 1) / 2;
+          return verticalPath
+            ? { x: 0, y: offset * 62 }
+            : { x: offset * 175, y: 0 };
+        }
         if (node.id() === origin) return { x: 0, y: 0 };
         const angle = angles.get(node.id())!;
         return {
@@ -251,7 +282,7 @@ export function NetworkMap({
           y: Math.sin(angle) * verticalRadius,
         };
       });
-      // Keep the origin at the center and fit both sides of the graph around it.
+      // Fit the radial neighborhood or the entire ordered path around its center.
       const box = cy.elements().boundingBox();
       const width = Math.max(1, Math.abs(box.x1), Math.abs(box.x2)) * 2;
       const height = Math.max(1, Math.abs(box.y1), Math.abs(box.y2)) * 2;
@@ -320,7 +351,7 @@ export function NetworkMap({
       fitMap.current = null;
       cy.destroy();
     };
-  }, [people, links, origin, destination, fontReady]);
+  }, [people, links, origin, destination, path, fontReady]);
 
   useEffect(() => {
     core.current?.nodes().forEach((node) => {
