@@ -8,6 +8,8 @@ const mapFontFamily = '"DM Sans Variable", sans-serif';
 const maxMagnification = 3;
 const zoomStep = 1.4;
 const morphDuration = 520;
+const morphStagger = 48;
+const morphDurationVariation = 35;
 import type { Person, Link } from "@/lib/graph";
 import { community } from "@/community";
 export function NetworkMap({
@@ -401,25 +403,46 @@ export function NetworkMap({
             y: (prior.y - pan.y) / zoom,
           };
           const to = { ...node.position() };
+          if (from.x === to.x && from.y === to.y) return [];
           node.position(from);
-          return [{ node, from, to }];
+          return [
+            {
+              node,
+              from,
+              to,
+              delay: Math.random() * morphStagger,
+              duration:
+                morphDuration +
+                (Math.random() * 2 - 1) * morphDurationVariation,
+            },
+          ];
         });
       if (moves.length) {
         const container = host.current;
         const start = performance.now();
+        const settleTime = moves.reduce(
+          (latest, { delay, duration }) => Math.max(latest, delay + duration),
+          0,
+        );
         container.setAttribute("data-map-moving", "");
         function morph(time: number) {
-          const progress = Math.min(1, (time - start) / morphDuration);
-          const eased = springProgress(progress);
+          const elapsed = time - start;
           cy.batch(() => {
-            for (const { node, from, to } of moves) {
+            for (const { node, from, to, delay, duration } of moves) {
+              const progress = (elapsed - delay) / duration;
+              if (progress <= 0) continue;
+              if (progress >= 1) {
+                node.position(to);
+                continue;
+              }
+              const eased = springProgress(progress);
               node.position({
                 x: from.x + (to.x - from.x) * eased,
                 y: from.y + (to.y - from.y) * eased,
               });
             }
           });
-          if (progress < 1) morphFrame = requestAnimationFrame(morph);
+          if (elapsed < settleTime) morphFrame = requestAnimationFrame(morph);
           else container.removeAttribute("data-map-moving");
         }
         morphFrame = requestAnimationFrame(morph);
