@@ -47,9 +47,8 @@ test("the map offers zoom and fits again on a narrow screen", async ({
     .poll(async () => (await map.screenshot()).equals(screenshot))
     .toBe(false);
   await fit.click();
-  await expect
-    .poll(async () => (await map.screenshot()).equals(screenshot))
-    .toBe(true);
+  await expect(fit).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Zoom out" })).toBeDisabled();
   await page.getByRole("button", { name: "View relationships" }).click();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),

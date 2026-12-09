@@ -42,8 +42,12 @@ export function NetworkMap({
   select.current = onSelect;
   useEffect(() => {
     if (!host.current) return;
-    const others = new Map(
-      people.filter((p) => p.id !== origin).map((p, index) => [p.id, index]),
+    const neighbors = people.filter((p) => p.id !== origin);
+    const angles = new Map(
+      neighbors.map((p, index) => [
+        p.id,
+        (index * 2 * Math.PI) / neighbors.length - Math.PI / 4,
+      ]),
     );
     const cy = cytoscape({
       container: host.current,
@@ -62,26 +66,31 @@ export function NetworkMap({
             p.id === origin ? "origin" : "",
             p.id === destination ? "destination" : "",
             p.id === currentSelection.current ? "selected-profile" : "",
-            p.id !== origin &&
-            Math.sin(
-              (others.get(p.id)! * 2 * Math.PI) / others.size - Math.PI / 4,
-            ) < 0
+            p.id !== origin && Math.sin(angles.get(p.id)!) < 0
               ? "above-origin"
               : "",
           ].join(" "),
         })),
-        ...links.map((e) => ({
-          classes: [
-            e.a !== origin && e.b !== origin ? "neighbor-link" : "",
-            destination ? "traced-link" : "",
-          ].join(" "),
-          data: {
-            id: "edge-" + e.a + "-" + e.b,
-            source: e.a,
-            target: e.b,
-            label: e.labels.join(" · "),
-          },
-        })),
+        ...links.map((e) => {
+          const adjacent =
+            e.a === origin ? e.b : e.b === origin ? e.a : undefined;
+          return {
+            classes: [
+              adjacent
+                ? Math.cos(angles.get(adjacent)!) < 0
+                  ? "link-left"
+                  : "link-right"
+                : "neighbor-link",
+              destination ? "traced-link" : "",
+            ].join(" "),
+            data: {
+              id: "edge-" + e.a + "-" + e.b,
+              source: e.a,
+              target: e.b,
+              label: e.labels.join(" · "),
+            },
+          };
+        }),
       ],
       style: [
         {
@@ -160,6 +169,14 @@ export function NetworkMap({
           },
         },
         {
+          selector: "edge.link-left",
+          style: { "text-margin-x": -13 },
+        },
+        {
+          selector: "edge.link-right",
+          style: { "text-margin-x": 13 },
+        },
+        {
           selector: "edge.traced-link",
           style: {
             width: 3.5,
@@ -191,8 +208,7 @@ export function NetworkMap({
       const verticalRadius = Math.min(144, Math.max(100, cy.height() / 2 - 20));
       cy.nodes().positions((node) => {
         if (node.id() === origin) return { x: 0, y: 0 };
-        const index = others.get(node.id())!;
-        const angle = (index * 2 * Math.PI) / others.size - Math.PI / 4;
+        const angle = angles.get(node.id())!;
         return {
           x: Math.cos(angle) * horizontalRadius,
           y: Math.sin(angle) * verticalRadius,
