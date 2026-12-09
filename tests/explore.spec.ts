@@ -70,6 +70,32 @@ test("search, trace alternate routes, recenter and return home", async ({
   ).toBe(true);
 });
 
+test("the selected and centered cards show photos or initials", async ({
+  page,
+}) => {
+  await page.goto("/?demo=small");
+  const centered = page.locator(".map-heading");
+  await expect(
+    centered.getByRole("heading", { name: "Maya Chen" }),
+  ).toBeVisible();
+  await expect(centered.locator(".avatar img")).toBeVisible();
+
+  const search = page.getByRole("textbox", { name: "Find a person" });
+  await search.fill("@jules");
+  await page.getByRole("button", { name: /Jules Rivera @jules/ }).click();
+  const selected = page.getByRole("group", { name: "Selected profile" });
+  await expect(selected.locator(".avatar img")).toBeVisible();
+
+  await search.fill("@theo");
+  await page.getByRole("button", { name: /Theo Park @theo/ }).click();
+  await expect(selected.locator(".avatar")).toHaveText("TP");
+  await selected.getByRole("button", { name: "Center on Theo Park" }).click();
+  await expect(
+    centered.getByRole("heading", { name: "Theo Park" }),
+  ).toBeVisible();
+  await expect(centered.locator(".avatar")).toHaveText("TP");
+});
+
 test("switching graph views animates unless reduced motion is requested", async ({
   page,
 }) => {
