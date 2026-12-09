@@ -59,8 +59,8 @@ function MemberGraph() {
       graph={graph}
       renderAddPerson={(select) => (
         <AddPersonDialog
-          onAdd={async (name, relationship) => {
-            select(await addPerson({ name, relationship }));
+          onAdd={async (name, relationship, typeId) => {
+            select(await addPerson({ name, relationship, typeId }));
           }}
         />
       )}
@@ -72,7 +72,9 @@ function MemberGraph() {
               key={person.id}
               person={person}
               note={note}
-              onAdd={(label) => addRelationship({ person: person.id, label })}
+              onAdd={(label, typeId) =>
+                addRelationship({ person: person.id, label, typeId })
+              }
             />
           )
         );

@@ -8,7 +8,8 @@ import {
 } from "@/components/relationship-controls";
 import type { Id } from "../../convex/_generated/dataModel";
 import { demo } from "@/lib/demo";
-import type { Link } from "@/lib/graph";
+import { between, type Link } from "@/lib/graph";
+import { generalRelationshipType } from "@/lib/relationship-types";
 import "@/style.css";
 
 declare global {
@@ -26,10 +27,29 @@ function Fixture() {
       name: "Sam Ortiz",
       handle: "sam",
       label: "Volunteers",
+      typeId: "work",
     },
   ]);
   const created = useRef(0);
   window.updateRelationships = setLinks;
+
+  function saveLabel(person: string, label: string, typeId?: string) {
+    setLinks((current) => {
+      const existing = between(current, demo.viewer, person);
+      const link = existing ?? { a: demo.viewer, b: person, labels: [] };
+      const next = {
+        ...link,
+        labels: [...link.labels, label],
+        ...(typeId && typeId !== generalRelationshipType.id
+          ? { labelTypes: [...(link.labelTypes ?? []), { label, typeId }] }
+          : {}),
+      };
+      return existing
+        ? current.map((edge) => (edge === existing ? next : edge))
+        : [...current, next];
+    });
+  }
+
   return (
     <Explorer
       graph={{ ...demo, people, links }}
@@ -39,10 +59,7 @@ function Fixture() {
           sent={[]}
           onRespond={async (_request, response) => {
             if (response === "accept") {
-              setLinks((current) => [
-                ...current,
-                { a: demo.viewer, b: "sam", labels: ["Volunteers"] },
-              ]);
+              saveLabel("sam", "Volunteers", incoming[0].typeId);
             }
             setIncoming([]);
           }}
@@ -50,14 +67,11 @@ function Fixture() {
       }
       renderAddPerson={(select) => (
         <AddPersonDialog
-          onAdd={async (name, relationship) => {
+          onAdd={async (name, relationship, typeId) => {
             const id = `accountless-${++created.current}`;
             setPeople((current) => [...current, { id, name }]);
             if (relationship) {
-              setLinks((current) => [
-                ...current,
-                { a: demo.viewer, b: id, labels: [relationship] },
-              ]);
+              saveLabel(id, relationship, typeId);
             }
             select(id);
           }}
@@ -68,12 +82,9 @@ function Fixture() {
           key={person.id}
           person={person}
           note={note}
-          onAdd={async (label) => {
+          onAdd={async (label, typeId) => {
             if (person.handle !== undefined) return "requested";
-            setLinks((current) => [
-              ...current,
-              { a: demo.viewer, b: person.id, labels: [label] },
-            ]);
+            saveLabel(person.id, label, typeId);
             return "added";
           }}
         />

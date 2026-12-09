@@ -3,16 +3,23 @@ import { UserRoundPlus } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useState } from "react";
 import { profileNameLimit, relationshipLabelLimit } from "@/lib/graph";
+import { RelationshipTypeSelect } from "./relationship-types";
+import { generalRelationshipType } from "@/lib/relationship-types";
 import { Button } from "./ui/button";
 
 export function AddPersonDialog({
   onAdd,
 }: {
-  onAdd: (name: string, relationship?: string) => Promise<void>;
+  onAdd: (
+    name: string,
+    relationship?: string,
+    typeId?: string,
+  ) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [relationship, setRelationship] = useState("");
+  const [typeId, setTypeId] = useState<string>(generalRelationshipType.id);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -21,6 +28,7 @@ export function AddPersonDialog({
     if (!next) {
       setName("");
       setRelationship("");
+      setTypeId(generalRelationshipType.id);
       setError("");
     }
   }
@@ -58,7 +66,11 @@ export function AddPersonDialog({
               setError("");
               setBusy(true);
               try {
-                await onAdd(name.trim(), relationship.trim() || undefined);
+                await onAdd(
+                  name.trim(),
+                  relationship.trim() || undefined,
+                  relationship.trim() ? typeId : undefined,
+                );
                 changeOpen(false);
               } catch (err) {
                 setError(
@@ -92,6 +104,13 @@ export function AddPersonDialog({
                 placeholder="e.g. Former classmates"
               />
             </label>
+            {!!relationship.trim() && (
+              <RelationshipTypeSelect
+                value={typeId}
+                onChange={setTypeId}
+                disabled={busy}
+              />
+            )}
             {error && <p role="alert">{error}</p>}
             <div className="graph-dialog-actions">
               <Dialog.Close asChild>

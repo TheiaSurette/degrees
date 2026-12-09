@@ -12,6 +12,11 @@ const morphStagger = 48;
 const morphDurationVariation = 35;
 import type { Person, Link } from "@/lib/graph";
 import { community } from "@/community";
+import {
+  generalRelationshipType,
+  linePatterns,
+  relationshipLine,
+} from "@/lib/relationship-types";
 export function NetworkMap({
   people,
   links,
@@ -121,6 +126,7 @@ export function NetworkMap({
         ...links.map((e) => {
           const adjacent = e.a === origin ? e.b : e.a;
           const hasLabel = labeledLinks.has(e);
+          const line = relationshipLine(e);
           return {
             classes: !hasLabel
               ? "context-link"
@@ -134,6 +140,9 @@ export function NetworkMap({
               source: e.a,
               target: e.b,
               label: e.labels.join(" · "),
+              ...(line === generalRelationshipType
+                ? {}
+                : { strokeColor: line.color, pattern: line.pattern }),
             },
           };
         }),
@@ -282,6 +291,22 @@ export function NetworkMap({
           selector: "edge.context-link",
           style: { label: "", width: 1, "line-color": "#9db6a9", opacity: 0.6 },
         },
+        {
+          selector: "edge[strokeColor]",
+          style: { "line-color": "data(strokeColor)" },
+        },
+        {
+          selector: "edge.context-link[strokeColor]",
+          style: { width: 1.5 },
+        },
+        ...Object.entries(linePatterns).map(([pattern, dash]) => ({
+          selector: `edge[pattern = "${pattern}"]`,
+          style: {
+            "line-style":
+              pattern === "solid" ? ("solid" as const) : ("dashed" as const),
+            ...(dash.length ? { "line-dash-pattern": [...dash] } : {}),
+          },
+        })),
       ],
     });
     core.current = cy;

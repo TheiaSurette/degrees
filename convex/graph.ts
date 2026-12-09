@@ -1,5 +1,9 @@
 import { ConvexError, v } from "convex/values";
 import { profileNameLimit, relationshipLabelLimit } from "../src/lib/graph";
+import {
+  generalRelationshipType,
+  relationshipTypes,
+} from "../src/lib/relationship-types";
 import type { Id } from "./_generated/dataModel";
 import {
   mutation,
@@ -15,6 +19,15 @@ async function memberProfile(ctx: QueryCtx) {
     .query("profiles")
     .withIndex("by_auth_user", (q) => q.eq("authUserId", user._id))
     .unique();
+}
+
+function selectedRelationshipType(typeId?: string) {
+  if (typeId === undefined || typeId === generalRelationshipType.id)
+    return undefined;
+  if (!relationshipTypes.some(({ id }) => id === typeId)) {
+    throw new ConvexError("Choose a relationship type from the list.");
+  }
+  return typeId;
 }
 
 export const snapshot = query({
@@ -34,13 +47,22 @@ export const snapshot = query({
         ...("handle" in p ? { handle: p.handle } : {}),
         ...("avatarUrl" in p && p.avatarUrl ? { avatarUrl: p.avatarUrl } : {}),
       })),
-      links: links.map((e) => ({ a: e.a, b: e.b, labels: e.labels })),
+      links: links.map(({ a, b, labels, labelTypes }) => ({
+        a,
+        b,
+        labels,
+        ...(labelTypes ? { labelTypes } : {}),
+      })),
     };
   },
 });
 
 export const addAccountlessProfile = mutation({
-  args: { name: v.string(), relationship: v.optional(v.string()) },
+  args: {
+    name: v.string(),
+    relationship: v.optional(v.string()),
+    typeId: v.optional(v.string()),
+  },
   returns: v.id("profiles"),
   handler: async (ctx, args) => {
     const viewer = await memberProfile(ctx);
@@ -59,10 +81,18 @@ export const addAccountlessProfile = mutation({
       );
     }
 
+    const typeId = relationship
+      ? selectedRelationshipType(args.typeId)
+      : undefined;
     const id = await ctx.db.insert("profiles", { name, createdBy: viewer._id });
     if (relationship) {
       const [a, b] = [viewer._id, id].sort();
-      await ctx.db.insert("relationships", { a, b, labels: [relationship] });
+      await saveRelationshipLabel(
+        ctx,
+        { a, b, existing: null },
+        relationship,
+        typeId,
+      );
     }
     return id;
   },
@@ -100,22 +130,28 @@ async function saveRelationshipLabel(
   ctx: MutationCtx,
   { a, b, existing }: Awaited<ReturnType<typeof findRelationship>>,
   label: string,
+  typeId?: string,
 ) {
-  if (existing) {
-    if (!existing.labels.some((current) => sameLabel(current, label))) {
-      await ctx.db.patch("relationships", existing._id, {
-        labels: [...existing.labels, label],
-      });
-    }
-  } else {
-    await ctx.db.insert("relationships", { a, b, labels: [label] });
-  }
+  if (existing?.labels.some((current) => sameLabel(current, label))) return;
+  const descriptions = {
+    labels: [...(existing?.labels ?? []), label],
+    ...(typeId
+      ? { labelTypes: [...(existing?.labelTypes ?? []), { label, typeId }] }
+      : {}),
+  };
+
+  if (existing) await ctx.db.patch("relationships", existing._id, descriptions);
+  else await ctx.db.insert("relationships", { a, b, ...descriptions });
 }
 
 export const addRelationship = mutation({
-  args: { person: v.id("profiles"), label: v.string() },
+  args: {
+    person: v.id("profiles"),
+    label: v.string(),
+    typeId: v.optional(v.string()),
+  },
   returns: v.union(v.literal("added"), v.literal("requested")),
-  handler: async (ctx, { person, label: input }) => {
+  handler: async (ctx, { person, label: input, typeId: selectedType }) => {
     const viewer = await memberProfile(ctx);
     if (!viewer) throw new ConvexError("Only members can add relationships.");
     if (person === viewer._id) throw new ConvexError("Choose someone else.");
@@ -130,12 +166,13 @@ export const addRelationship = mutation({
     if (!target)
       throw new ConvexError("This person is no longer on the graph.");
 
+    const typeId = selectedRelationshipType(selectedType);
     const pair = await findRelationship(ctx, viewer._id, person);
     if (pair.existing?.labels.some((current) => sameLabel(current, label))) {
       throw new ConvexError("This relationship already has that description.");
     }
     if (!("authUserId" in target)) {
-      await saveRelationshipLabel(ctx, pair, label);
+      await saveRelationshipLabel(ctx, pair, label, typeId);
       return "added";
     }
 
@@ -164,6 +201,7 @@ export const addRelationship = mutation({
       sender: viewer._id,
       recipient: person,
       label,
+      ...(typeId ? { typeId } : {}),
     });
     return "requested";
   },
@@ -186,15 +224,17 @@ export const relationshipRequests = query({
         .take(100),
     ]);
     return {
-      received: received.map(({ _id, sender, label }) => ({
+      received: received.map(({ _id, sender, label, typeId }) => ({
         id: _id,
         person: sender,
         label,
+        ...(typeId ? { typeId } : {}),
       })),
-      sent: sent.map(({ _id, recipient, label }) => ({
+      sent: sent.map(({ _id, recipient, label, typeId }) => ({
         id: _id,
         person: recipient,
         label,
+        ...(typeId ? { typeId } : {}),
       })),
     };
   },
@@ -232,7 +272,7 @@ export const respondToRelationshipRequest = mutation({
         );
       }
       const pair = await findRelationship(ctx, proposal.sender, viewer._id);
-      await saveRelationshipLabel(ctx, pair, proposal.label);
+      await saveRelationshipLabel(ctx, pair, proposal.label, proposal.typeId);
     }
     await ctx.db.delete("proposals", request);
     return null;

@@ -32,11 +32,15 @@ export default defineSchema({
     a: v.id("profiles"),
     b: v.id("profiles"),
     labels: v.array(v.string()),
+    labelTypes: v.optional(
+      v.array(v.object({ label: v.string(), typeId: v.string() })),
+    ),
   }).index("by_pair", ["a", "b"]),
   proposals: defineTable({
     sender: v.id("profiles"),
     recipient: v.id("profiles"),
     label: v.string(),
+    typeId: v.optional(v.string()),
   })
     .index("by_recipient", ["recipient"])
     .index("by_sender", ["sender"])

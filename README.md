@@ -8,7 +8,7 @@ Use Node 22.12+ and pnpm 10.12.1. Run `pnpm install --frozen-lockfile` and `pnpm
 
 ## Make it yours
 
-1. Fork the repository and clone your fork. Change the community name, map title, and accent in `src/community.ts`.
+1. Fork the repository and clone your fork. Change the community name, map title, accent, and relationship types in `src/community.ts`.
 2. Edit the fictional people and relationships in `src/lib/demo.ts`. The public demo at `/` is bundled into the browser. Keep real people and relationships out of this fixture.
 3. Extend `src/lib/graph.ts` for graph behavior, `src/components/` for UI, and `convex/schema.ts` for stored data. Add shadcn/ui components with `pnpm dlx shadcn@latest add <component>`.
 
@@ -17,6 +17,12 @@ Use Node 22.12+ and pnpm 10.12.1. Run `pnpm install --frozen-lockfile` and `pnpm
 Run `pnpm dev:backend` to select your own Convex development project or `CONVEX_AGENT_MODE=anonymous pnpm dev:backend` for a local backend. Use the frontend URLs shown in `.env.example`. On the Convex deployment configure `SITE_URL` to the frontend origin, a random `BETTER_AUTH_SECRET`, and `RESEND_API_KEY` and `EMAIL_FROM` for a verified sender. Keep all secrets on the backend.
 
 The **Member sign-in** link opens the Better Auth email-code flow. The authenticated graph query requires a profile bound to the verified identity. An account without a profile sees an invitation-required screen. The scaffold includes schema for invitations, proposals, and accepted relationships. First-member bootstrap, invite redemption, and proposal/approval screens and mutations are follow-up work. See [product decisions](docs/product-decisions.md).
+
+## Configure relationship types
+
+Edit `community.relationshipTypes` in `src/community.ts` and deploy the updated app and Convex functions. Give each type a stable, unique `id`, a display `name`, a hex `color`, and a `pattern` from `solid`, `long-dash`, `dashed`, `dotted`, or `dash-dot`. Use distinct patterns and colors so links are distinguishable at a glance. The **Link types** legend is in the Relationships card.
+
+Keep the ID when renaming or restyling a type so saved descriptions and pending requests use the new name and style. If you remove a type, those descriptions display as **General**. The ID `general` is reserved for descriptions without a custom type.
 
 ## Verify and deploy
 
