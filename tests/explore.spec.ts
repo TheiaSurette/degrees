@@ -158,3 +158,46 @@ test("the public demo can find and trace a person in the large graph", async ({
   await fit.click();
   await expect(fit).toBeDisabled();
 });
+
+test("graph avatars follow the current neighborhood and traced path", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/?demo=small");
+  const avatars = page.locator(".map-node-avatar");
+  const maya = page.locator('[data-avatar-for="maya"]');
+  const jules = page.locator('[data-avatar-for="jules"]');
+  const imani = page.locator('[data-avatar-for="imani"]');
+  await expect(avatars).toHaveCount(5);
+  await expect(maya.locator("img")).toBeVisible();
+  await expect(jules.locator("img")).toBeVisible();
+  await expect(imani.locator(".avatar")).toHaveText("IR");
+  await expect(page.locator('[data-avatar-for="sam"]')).toHaveCount(0);
+
+  const width = (await maya.boundingBox())!.width;
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await expect
+    .poll(async () => (await maya.boundingBox())!.width)
+    .toBeGreaterThan(width);
+  await page.getByRole("button", { name: "Fit map" }).click();
+  await expect(page.getByRole("button", { name: "Fit map" })).toBeDisabled();
+
+  await expect
+    .poll(async () => (await maya.boundingBox())!.width)
+    .toBeCloseTo(width, 1);
+  const { x, y, width: w, height: h } = (await jules.boundingBox())!;
+  if (isMobile) await page.touchscreen.tap(x + w / 2, y + h / 2);
+  else await page.mouse.click(x + w / 2, y + h / 2);
+  await expect(
+    page.getByRole("group", { name: "Selected profile" }),
+  ).toContainText("Jules Rivera");
+
+  await page.getByRole("textbox", { name: "Find a person" }).fill("@sam");
+  await page.getByRole("button", { name: "Sam Ortiz @sam" }).click();
+  await page.getByRole("button", { name: "Trace path to Sam Ortiz" }).click();
+  await expect(avatars).toHaveCount(3);
+  await expect(imani).toHaveCount(0);
+  await expect(page.locator('[data-avatar-for="sam"] img')).toBeVisible();
+  await expect(maya.locator("img")).toBeVisible();
+  await expect(jules.locator("img")).toBeVisible();
+});
