@@ -1,7 +1,14 @@
 export type LabelBox = { x1: number; x2: number; y1: number; y2: number };
-type Offset = { x: number; y: number };
-export type LabelAnchor = "default" | "right" | "left" | "above";
-type Placement = { box: LabelBox; offset: Offset; anchor: LabelAnchor };
+export type LabelAnchor =
+  | "below"
+  | "right"
+  | "left"
+  | "above"
+  | "below-right"
+  | "below-left"
+  | "above-right"
+  | "above-left";
+type Placement = { box: LabelBox; anchor: LabelAnchor };
 
 const gap = 3;
 
@@ -15,25 +22,29 @@ function intersects(a: LabelBox, b: LabelBox) {
 }
 
 export function mapLabelPlacements(
-  label: LabelBox,
+  { width, height }: { width: number; height: number },
   node: LabelBox,
-  zoom: number,
 ): Placement[] {
-  const width = label.x2 - label.x1;
-  const height = label.y2 - label.y1;
-  const middleY = (node.y1 + node.y2 - height) / 2;
-  const centeredX = (node.x1 + node.x2 - width) / 2;
-  const leaderGap = 10 * zoom;
-  const points: { x: number; y: number; anchor: LabelAnchor }[] = [
-    { x: label.x1, y: label.y1, anchor: "default" },
-    { x: node.x2 + leaderGap, y: middleY, anchor: "right" },
-    { x: node.x1 - width - leaderGap, y: middleY, anchor: "left" },
-    { x: centeredX, y: node.y1 - height - leaderGap, anchor: "above" },
+  const centerX = (node.x1 + node.x2 - width) / 2;
+  const centerY = (node.y1 + node.y2 - height) / 2;
+  // Diagonals can use whitespace just beyond a crowded cluster edge.
+  const right = node.x2 + 8;
+  const left = node.x1 - width - 8;
+  const above = node.y1 - height - 8;
+  const below = node.y2 + 8;
+  const points: [LabelAnchor, number, number][] = [
+    ["below", centerX, below],
+    ["right", right, centerY],
+    ["left", left, centerY],
+    ["above", centerX, above],
+    ["below-right", right, below],
+    ["below-left", left, below],
+    ["above-right", right, above],
+    ["above-left", left, above],
   ];
-  return points.map(({ x, y, anchor }) => ({
+  return points.map(([anchor, x, y]) => ({
     anchor,
     box: { x1: x, x2: x + width, y1: y, y2: y + height },
-    offset: { x: x - label.x1, y: y - label.y1 },
   }));
 }
 
@@ -45,7 +56,11 @@ export function placeMapLabels(
 ) {
   const placed = [...reserved];
   const visible = new Map<string, Placement>();
-  for (const { id, placements } of candidates) {
+  const ordered = [
+    ...candidates.filter(({ id }) => anchors.has(id)),
+    ...candidates.filter(({ id }) => !anchors.has(id)),
+  ];
+  for (const { id, placements } of ordered) {
     const anchor = anchors.get(id);
     const next = placements.find(
       ({ box, anchor: candidate }) =>
@@ -64,60 +79,6 @@ export function placeMapLabels(
     placed.push({ box: next.box });
   }
   return visible;
-}
-
-export function clearNodesFromLabels(
-  context: { id: string; box: LabelBox }[],
-  labels: LabelBox[],
-  focusedBodies: LabelBox[],
-) {
-  const taken = new Map(context.map(({ id, box }) => [id, box]));
-  const moves = new Map<string, Offset>();
-  const protectedBoxes = [...labels, ...focusedBodies];
-  const clearance = gap + 1;
-  for (const { id, box } of context) {
-    const blocking = labels.filter((label) => intersects(box, label));
-    if (!blocking.length) continue;
-
-    const xOffsets = [
-      0,
-      ...blocking.flatMap((label) => [
-        label.x1 - box.x2 - clearance,
-        label.x2 - box.x1 + clearance,
-      ]),
-    ];
-    const yOffsets = [
-      0,
-      ...blocking.flatMap((label) => [
-        label.y1 - box.y2 - clearance,
-        label.y2 - box.y1 + clearance,
-      ]),
-    ];
-    let best: { box: LabelBox; offset: Offset; score: number } | undefined;
-    for (const x of xOffsets) {
-      for (const y of yOffsets) {
-        const candidate = {
-          x1: box.x1 + x,
-          x2: box.x2 + x,
-          y1: box.y1 + y,
-          y2: box.y2 + y,
-        };
-        if (protectedBoxes.some((other) => intersects(candidate, other)))
-          continue;
-        let score = Math.hypot(x, y);
-        for (const [otherId, other] of taken) {
-          if (otherId !== id && intersects(candidate, other)) score += 18;
-        }
-        if (!best || score < best.score)
-          best = { box: candidate, offset: { x, y }, score };
-      }
-    }
-    if (best) {
-      taken.set(id, best.box);
-      moves.set(id, best.offset);
-    }
-  }
-  return moves;
 }
 
 export function placeMapCallout(

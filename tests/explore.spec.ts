@@ -159,6 +159,54 @@ test("the public demo can find and trace a person in the large graph", async ({
   await expect(fit).toBeDisabled();
 });
 
+test("the fitted dense map shows separated background names at a readable size", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const names = page.locator(".map-context-name");
+  const positions = () =>
+    names.evaluateAll((elements) =>
+      elements.map((element) => {
+        const { left, right, top, bottom } = element.getBoundingClientRect();
+        return {
+          id: element.getAttribute("data-person-id"),
+          anchor: element.getAttribute("data-anchor"),
+          fontSize: getComputedStyle(element).fontSize,
+          left,
+          right,
+          top,
+          bottom,
+        };
+      }),
+    );
+  await expect.poll(() => names.count()).toBeGreaterThanOrEqual(10);
+  const fitted = await positions();
+  for (const [index, name] of fitted.entries()) {
+    expect(name.fontSize).toBe("11px");
+    for (const other of fitted.slice(index + 1)) {
+      expect(
+        name.left < other.right &&
+          name.right > other.left &&
+          name.top < other.bottom &&
+          name.bottom > other.top,
+      ).toBe(false);
+    }
+  }
+
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await expect
+    .poll(async () => JSON.stringify(await positions()))
+    .not.toEqual(JSON.stringify(fitted));
+  const zoomed = await positions();
+  const previous = new Map(fitted.map(({ id, anchor }) => [id, anchor]));
+  const retained = zoomed.filter(({ id }) => previous.has(id));
+  expect(retained.length).toBeGreaterThan(0);
+  for (const { id, anchor, fontSize } of retained) {
+    expect(anchor).toBe(previous.get(id));
+    expect(fontSize).toBe("11px");
+  }
+});
+
 test("a hidden graph name is revealed by keyboard, hover, and tap", async ({
   page,
   isMobile,
