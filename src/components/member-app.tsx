@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ConvexReactClient, useConvexAuth, useQuery } from "convex/react";
 import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
 import { authClient } from "@/lib/auth-client";
@@ -29,6 +29,12 @@ function Session() {
     [sent, setSent] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const codeInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (sent) codeInput.current?.focus();
+  }, [sent]);
+
   if (isLoading) return <main>Checking session…</main>;
   if (isAuthenticated)
     return (
@@ -44,6 +50,8 @@ function Session() {
   return (
     <main>
       <h1>Member sign-in</h1>
+      <p>You need an invitation to join this community.</p>
+      <p role="status">{sent ? `Code sent to ${email}.` : ""}</p>
       <form
         className="login"
         onSubmit={async (e) => {
@@ -82,6 +90,7 @@ function Session() {
           <label>
             Email code
             <input
+              ref={codeInput}
               required
               autoComplete="one-time-code"
               inputMode="numeric"
