@@ -198,9 +198,7 @@ export function Explorer({
     <main
       className="atlas"
       data-itinerary-open={Boolean(path && itineraryOpen)}
-      data-showing-details={Boolean(
-        dest || selectedProfile || relationshipsOpen,
-      )}
+      data-showing-details={Boolean(dest || relationshipsOpen)}
     >
       <h1 className="sr-only">{community.mapTitle}</h1>
       <div className="workspace">
