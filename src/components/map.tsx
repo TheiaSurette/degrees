@@ -33,7 +33,7 @@ function denseBackgroundPosition(
     const sectors = Math.ceil(Math.sqrt(count) / 1.3);
     const sectorSize = Math.ceil(count / sectors);
     const slot = index % sectorSize;
-    const inner = 1.25;
+    const inner = 1.06;
     const outer = Math.max(2, Math.sqrt(count / 48));
     const radius = Math.sqrt(
       inner ** 2 + ((slot + 0.5) / sectorSize) * (outer ** 2 - inner ** 2),
@@ -440,6 +440,7 @@ export function NetworkMap({
       const verticalRadius = Math.min(144, Math.max(100, clearHeight / 2 - 20));
       const narrow = cy.width() <= 760;
       const verticalPath = Boolean(pathOrder && narrow);
+      const neighborhoodScale = denseContext && !pathOrder ? 0.89 : 1;
       cy.nodes()
         .filter((node) => Boolean(pathOrder?.has(node.id())))
         .toggleClass("path-column", verticalPath);
@@ -491,8 +492,8 @@ export function NetworkMap({
         }
         const angle = angles.get(id) ?? 0;
         return {
-          x: Math.cos(angle) * horizontalRadius,
-          y: Math.sin(angle) * verticalRadius,
+          x: Math.cos(angle) * horizontalRadius * neighborhoodScale,
+          y: Math.sin(angle) * verticalRadius * neighborhoodScale,
         };
       });
       // Fit the radial neighborhood or the entire ordered path around its center.
