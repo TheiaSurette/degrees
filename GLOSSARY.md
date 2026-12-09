@@ -35,3 +35,7 @@ The person at the center of the map whose connections a member is exploring. It 
 **Destination**
 
 The person the member wants to trace a path to from the current origin. When several paths are equally short, each is an alternative between the same origin and destination.
+
+**Selected profile**
+
+The person the viewer has chosen to act on. Choosing a profile reveals the actions available for that person. Centering and tracing change the origin and destination respectively.
