@@ -507,8 +507,16 @@ p {
   background: var(--map-surface);
   box-shadow: var(--map-shadow);
 }
+.focus-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.focus-identity-text {
+  min-width: 0;
+}
 .selection-name {
-  padding-inline-start: 4px;
   min-width: 0;
   overflow-wrap: anywhere;
 }

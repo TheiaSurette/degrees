@@ -15,6 +15,12 @@ async function openMap(page: Page) {
 async function expectRenderedMap(map: Locator, name: string) {
   await map.page().mouse.move(0, 0);
   await expect(map).not.toHaveAttribute("data-map-moving");
+  await map
+    .page()
+    .locator(".atlas img:visible")
+    .evaluateAll((images) =>
+      Promise.all(images.map((image) => (image as HTMLImageElement).decode())),
+    );
   await map.evaluate(async () => {
     await document.fonts.ready;
     await new Promise<void>((resolve) => {
@@ -49,12 +55,6 @@ test("the path through Jules labels the chain and keeps the whole graph visible"
   await expect(
     page.getByRole("list", { name: "People on this path" }),
   ).toContainText("Jules Rivera");
-  await page
-    .getByRole("list", { name: "People on this path" })
-    .locator("img")
-    .evaluateAll((images) =>
-      Promise.all(images.map((image) => (image as HTMLImageElement).decode())),
-    );
   await expectRenderedMap(map, "maya-jules-sam.png");
 });
 

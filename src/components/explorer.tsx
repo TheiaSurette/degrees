@@ -356,18 +356,21 @@ export function Explorer({
               role="group"
               tabIndex={-1}
             >
-              <p className="selection-name">
-                <strong>{selectedProfile.name}</strong>{" "}
-                <small
-                  className={
-                    selectedProfile.handle === undefined
-                      ? "accountless-note"
-                      : undefined
-                  }
-                >
-                  {profileNote(selectedProfile)}
-                </small>
-              </p>
+              <div className="focus-identity">
+                <ProfileAvatar person={selectedProfile} isDemo={isDemo} />
+                <p className="selection-name">
+                  <strong>{selectedProfile.name}</strong>{" "}
+                  <small
+                    className={
+                      selectedProfile.handle === undefined
+                        ? "accountless-note"
+                        : undefined
+                    }
+                  >
+                    {profileNote(selectedProfile)}
+                  </small>
+                </p>
+              </div>
               <div className="profile-commands">
                 <Button
                   variant="outline"
@@ -410,20 +413,25 @@ export function Explorer({
           )}
           <div className="map-info">
             <div className="map-heading">
-              <div>
-                <small>
-                  {dest
-                    ? path
-                      ? "Shortest path"
-                      : "Tracing to"
-                    : isDemo && origin === viewer
-                      ? "Exploring as"
-                      : "Centered on"}
-                </small>
-                <h2 tabIndex={-1} ref={resultHeading}>
-                  {person(origin).name}
-                  {dest ? " → " + person(dest).name : ""}
-                </h2>
+              <div className="focus-identity">
+                {!dest && (
+                  <ProfileAvatar person={person(origin)} isDemo={isDemo} />
+                )}
+                <div className="focus-identity-text">
+                  <small>
+                    {dest
+                      ? path
+                        ? "Shortest path"
+                        : "Tracing to"
+                      : isDemo && origin === viewer
+                        ? "Exploring as"
+                        : "Centered on"}
+                  </small>
+                  <h2 tabIndex={-1} ref={resultHeading}>
+                    {person(origin).name}
+                    {dest ? " → " + person(dest).name : ""}
+                  </h2>
+                </div>
               </div>
               {(origin !== viewer || dest) && (
                 <Button variant="outline" onClick={() => center(viewer)}>

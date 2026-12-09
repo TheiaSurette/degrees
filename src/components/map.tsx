@@ -1,8 +1,9 @@
 import cytoscape from "cytoscape";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Maximize, Minus, Plus } from "lucide-react";
 import { Button } from "./ui/button";
 import { springProgress } from "@/lib/map-motion";
+import { networkGroups } from "@/lib/network-groups";
 
 import type { Person, Link } from "@/lib/graph";
 import { community } from "@/community";
@@ -21,32 +22,57 @@ const morphDurationVariation = 35;
 const denseContextThreshold = 40;
 const goldenAngle = Math.PI * (3 - Math.sqrt(5));
 
-function denseBackgroundPosition(
-  index: number,
-  count: number,
+function clusterPositions(
+  groups: Person[][],
   horizontalRadius: number,
   verticalRadius: number,
-  path?: { length: number; vertical: boolean },
+  narrow: boolean,
+  viewportAspect: number,
 ) {
-  if (!path) {
-    // Give nearby entries nearby sectors while spreading points within a sector.
-    const sectors = Math.ceil(Math.sqrt(count) / 1.3);
-    const sectorSize = Math.ceil(count / sectors);
-    const slot = index % sectorSize;
-    const inner = 1.25;
-    const outer = Math.max(2, Math.sqrt(count / 48));
-    const radius = Math.sqrt(
-      inner ** 2 + ((slot + 0.5) / sectorSize) * (outer ** 2 - inner ** 2),
+  const total = groups.reduce((sum, group) => sum + group.length, 0);
+  const totalWeight = groups.reduce(
+    (sum, group) => sum + Math.sqrt(group.length),
+    0,
+  );
+  const ringRadius = Math.max(1.58, Math.sqrt(total / 96));
+  const viewportRadius = Math.sqrt(horizontalRadius * verticalRadius);
+  const horizontalStretch = Math.min(1.38, Math.max(1, viewportAspect / 1.8));
+  const verticalStretch = Math.min(1.18, Math.max(1, 0.99 / viewportAspect));
+  let start = -Math.PI / 2;
+  const positions = new Map<string, { x: number; y: number }>();
+  for (const [groupIndex, group] of groups.entries()) {
+    const sector = (2 * Math.PI * Math.sqrt(group.length)) / totalWeight;
+    const angle = start + sector / 2;
+    start += sector;
+    const distance = ringRadius + Math.sin(groupIndex * goldenAngle) * 0.11;
+    const centerX = Math.cos(angle) * distance * horizontalRadius;
+    const centerY = Math.sin(angle) * distance * verticalRadius;
+    const groupRadius = Math.min(
+      sector * ringRadius * viewportRadius * 0.54,
+      Math.sqrt(group.length) * 21,
     );
-    const angle =
-      (Math.floor(index / sectorSize) * 2 * Math.PI) / sectors +
-      ((slot * goldenAngle) % (2 * Math.PI)) / sectors;
-    return {
-      x: Math.cos(angle) * radius * horizontalRadius,
-      y: Math.sin(angle) * radius * verticalRadius,
-    };
+    for (const [index, person] of group.entries()) {
+      const radius = Math.sqrt((index + 0.5) / group.length) * groupRadius;
+      const spiral = index * goldenAngle;
+      positions.set(person.id, {
+        x:
+          (centerX + Math.cos(spiral) * radius * (narrow ? 1 : 1.45)) *
+          horizontalStretch,
+        y:
+          (centerY + Math.sin(spiral) * radius * (narrow ? 1.45 : 1)) *
+          verticalStretch,
+      });
+    }
   }
+  return positions;
+}
 
+function densePathBackgroundPosition(
+  index: number,
+  count: number,
+  pathLength: number,
+  vertical: boolean,
+) {
   // Put background profiles on both sides of the chain and leave its labels
   // an open corridor. Area grows with the number of profiles.
   const perSide = Math.ceil(count / 2);
@@ -56,15 +82,15 @@ function denseBackgroundPosition(
   const column = Math.floor(slot / rows);
   const row = slot % rows;
   const side = index < perSide ? -1 : 1;
-  const pathSpacing = path.vertical ? 62 : 175;
+  const pathSpacing = vertical ? 62 : 175;
   const rowSpacing = Math.max(
     25,
-    ((path.length - 1) * pathSpacing) / Math.max(1, rows - 1),
+    ((pathLength - 1) * pathSpacing) / Math.max(1, rows - 1),
   );
   const along =
     (row - (rows - 1) / 2) * rowSpacing + Math.sin(index * goldenAngle) * 5;
-  const across = side * (path.vertical ? 130 + column * 17 : 92 + column * 20);
-  return path.vertical ? { x: across, y: along } : { x: along, y: across };
+  const across = side * (vertical ? 130 + column * 17 : 92 + column * 20);
+  return vertical ? { x: across, y: along } : { x: along, y: across };
 }
 
 export function NetworkMap({
@@ -108,6 +134,13 @@ export function NetworkMap({
   const [canFit, setCanFit] = useState(false);
   const select = useRef(onSelect);
   const currentSelection = useRef(selected);
+  const groups = useMemo(
+    () =>
+      people.length > denseContextThreshold
+        ? networkGroups(people, links)
+        : new Map<string, number>(),
+    [people, links],
+  );
   currentSelection.current = selected;
   select.current = onSelect;
   useEffect(() => {
@@ -141,6 +174,16 @@ export function NetworkMap({
     );
     const background = people.filter((p) => !activeIds.has(p.id));
     const denseContext = background.length >= denseContextThreshold;
+    const grouped = new Map<number | undefined, Person[]>();
+    if (denseContext) {
+      for (const person of background) {
+        const group = groups.get(person.id);
+        const members = grouped.get(group) ?? [];
+        members.push(person);
+        grouped.set(group, members);
+      }
+    }
+    const backgroundGroups = [...grouped.values()];
     const angles = new Map(
       neighbors.map((person, index) => [
         person.id,
@@ -148,7 +191,9 @@ export function NetworkMap({
       ]),
     );
     const backgroundIndices = new Map(
-      background.map((person, index) => [person.id, index]),
+      (denseContext ? backgroundGroups.flat() : background).map(
+        (person, index) => [person.id, index],
+      ),
     );
     const cy = cytoscape({
       container: host.current,
@@ -192,7 +237,9 @@ export function NetworkMap({
                 : "link-right";
           const densityClass = hasLabel
             ? "dense-focus-link"
-            : "dense-context-link";
+            : groups.get(e.a) === groups.get(e.b)
+              ? "dense-context-link"
+              : "dense-context-link cluster-bridge";
           return {
             classes: denseContext ? `${edgeClass} ${densityClass}` : edgeClass,
             data: {
@@ -377,7 +424,11 @@ export function NetworkMap({
         },
         {
           selector: "edge.dense-context-link",
-          style: { opacity: 0.28 },
+          style: { opacity: 0.43 },
+        },
+        {
+          selector: "edge.cluster-bridge",
+          style: { opacity: 0.2 },
         },
         ...Object.entries(linePatterns).map(([pattern, dash]) => ({
           selector: `edge[pattern = "${pattern}"]`,
@@ -440,6 +491,17 @@ export function NetworkMap({
       const verticalRadius = Math.min(144, Math.max(100, clearHeight / 2 - 20));
       const narrow = cy.width() <= 760;
       const verticalPath = Boolean(pathOrder && narrow);
+      const neighborhoodScale = denseContext && !pathOrder ? 0.89 : 1;
+      const clustered =
+        denseContext && !pathOrder
+          ? clusterPositions(
+              backgroundGroups,
+              horizontalRadius,
+              verticalRadius,
+              narrow,
+              cy.width() / clearHeight,
+            )
+          : undefined;
       cy.nodes()
         .filter((node) => Boolean(pathOrder?.has(node.id())))
         .toggleClass("path-column", verticalPath);
@@ -456,15 +518,14 @@ export function NetworkMap({
         if (!pathOrder && id === origin) return { x: 0, y: 0 };
         const contextIndex = backgroundIndices.get(id);
         if (contextIndex !== undefined) {
-          if (denseContext) {
-            return denseBackgroundPosition(
+          const clusteredPosition = clustered?.get(id);
+          if (clusteredPosition) return clusteredPosition;
+          if (denseContext && pathOrder) {
+            return densePathBackgroundPosition(
               contextIndex,
               background.length,
-              horizontalRadius,
-              verticalRadius,
-              path
-                ? { length: path.length, vertical: verticalPath }
-                : undefined,
+              pathOrder.size,
+              verticalPath,
             );
           }
           if (pathOrder) {
@@ -491,8 +552,8 @@ export function NetworkMap({
         }
         const angle = angles.get(id) ?? 0;
         return {
-          x: Math.cos(angle) * horizontalRadius,
-          y: Math.sin(angle) * verticalRadius,
+          x: Math.cos(angle) * horizontalRadius * neighborhoodScale,
+          y: Math.sin(angle) * verticalRadius * neighborhoodScale,
         };
       });
       // Fit the radial neighborhood or the entire ordered path around its center.
@@ -635,7 +696,16 @@ export function NetworkMap({
       fitMap.current = null;
       cy.destroy();
     };
-  }, [people, links, labeledLinks, origin, destination, path, fontReady]);
+  }, [
+    people,
+    links,
+    labeledLinks,
+    origin,
+    destination,
+    path,
+    fontReady,
+    groups,
+  ]);
 
   useEffect(() => {
     core.current?.nodes().forEach((node) => {
