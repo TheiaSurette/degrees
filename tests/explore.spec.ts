@@ -32,11 +32,19 @@ test("search, trace alternate routes, recenter and return home", async ({
   ).toBeFocused();
   await degrees.press("Enter");
   const itinerary = page.getByRole("list", { name: "People on this path" });
-  await expect(itinerary.getByRole("listitem")).toHaveText([
-    "Maya Chenbandmates",
-    "Jules Riverastudio mates",
-    "Sam Ortiz",
+  await expect(itinerary.getByRole("button")).toHaveText([
+    /Maya Chen$/,
+    /Jules Rivera$/,
+    /Sam Ortiz$/,
   ]);
+  await expect(itinerary.locator(".itinerary-relationship")).toHaveText([
+    "bandmates",
+    "studio mates",
+  ]);
+  await expect(itinerary.locator("img")).toHaveCount(3);
+  await expect(
+    itinerary.getByRole("button", { name: "Jules Rivera" }),
+  ).toHaveCSS("text-decoration-line", "none");
   await page.getByRole("button", { name: "Show another path" }).click();
   await expect(itinerary).toContainText("Alex Morgan");
   await degrees.press("Enter");
@@ -51,6 +59,10 @@ test("search, trace alternate routes, recenter and return home", async ({
   await page.getByRole("button", { name: "Back to me" }).press("Enter");
   await expect(page.getByRole("heading", { name: "Maya Chen" })).toBeFocused();
   await expect(page.getByRole("button", { name: "Back to me" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Browse people" }).click();
+  const imani = page.getByRole("button", { name: /Imani Reed @imani/ });
+  await expect(imani.locator(".avatar")).toHaveText("IR");
+  await expect(imani.locator("img")).toHaveCount(0);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

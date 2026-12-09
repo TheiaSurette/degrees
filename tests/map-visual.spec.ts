@@ -47,6 +47,12 @@ test("the path through Jules shows both relationship labels", async ({
   await expect(
     page.getByRole("list", { name: "People on this path" }),
   ).toContainText("Jules Rivera");
+  await page
+    .getByRole("list", { name: "People on this path" })
+    .locator("img")
+    .evaluateAll((images) =>
+      Promise.all(images.map((image) => (image as HTMLImageElement).decode())),
+    );
   await expectRenderedMap(map, "maya-jules-sam.png");
 });
 

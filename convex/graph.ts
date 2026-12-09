@@ -19,6 +19,7 @@ export const snapshot = query({
         id: p._id,
         name: p.name,
         handle: p.handle,
+        ...(p.avatarUrl ? { avatarUrl: p.avatarUrl } : {}),
       })),
       links: links.map((e) => ({ a: e.a, b: e.b, labels: e.labels })),
     };

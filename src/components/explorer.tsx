@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { NetworkMap } from "./map";
+import { ProfileAvatar } from "./profile-avatar";
 import {
   between,
   neighborhood,
@@ -182,7 +183,8 @@ export function Explorer({
     showPath(selectedProfile.id);
     setNavigationCount((count) => count + 1);
   }
-  function profileButton(id: string) {
+  function profileButton(id: string, showAvatar = false) {
+    const profile = person(id);
     return (
       <button
         type="button"
@@ -197,7 +199,8 @@ export function Explorer({
         }}
         onClick={(event) => selectProfile(id, event.detail === 0)}
       >
-        {person(id).name}
+        {showAvatar && <ProfileAvatar person={profile} isDemo={isDemo} />}
+        {profile.name}
       </button>
     );
   }
@@ -260,13 +263,7 @@ export function Explorer({
                 aria-pressed={selected === p.id}
                 onClick={(event) => selectProfile(p.id, event.detail === 0)}
               >
-                <b className="avatar" aria-hidden="true">
-                  {p.name
-                    .split(" ")
-                    .map((n) => n[0])
-                    .slice(0, 2)
-                    .join("")}
-                </b>
+                <ProfileAvatar person={p} isDemo={isDemo} />
                 <span>
                   {p.name}
                   <small>@{p.handle}</small>
@@ -411,7 +408,7 @@ export function Explorer({
                   >
                     {path.map((id, index) => (
                       <li key={id}>
-                        {profileButton(id)}
+                        {profileButton(id, true)}
                         {edges[index] && (
                           <span className="itinerary-relationship">
                             {edges[index].labels.join(", ")}
