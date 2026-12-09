@@ -59,7 +59,7 @@ test("the map offers zoom and fits again on a narrow screen", async ({
   ).toBeLessThanOrEqual(320);
 });
 
-test("tapping Jules on the mobile map keeps the actions in view", async ({
+test("tapping Jules opens the actions without changing the map camera", async ({
   page,
   isMobile,
 }) => {
@@ -68,6 +68,11 @@ test("tapping Jules on the mobile map keeps the actions in view", async ({
   const map = page.getByRole("img", { name: /relationship map/i });
   await expect(map.locator("canvas").first()).toBeVisible();
   const bounds = (await map.boundingBox())!;
+  // Changing the fit area's height triggers a camera refit on mobile.
+  const layoutGuide = page.locator(".map-layout-guide");
+  const fittedHeight = await layoutGuide.evaluate(
+    (guide) => getComputedStyle(guide).height,
+  );
   // Jules is the upper-right node in Maya's demo neighborhood.
   await page.touchscreen.tap(
     bounds.x + bounds.width * 0.83,
@@ -81,6 +86,10 @@ test("tapping Jules on the mobile map keeps the actions in view", async ({
   await expect(
     selection.getByRole("button", { name: "Trace path to Jules Rivera" }),
   ).toBeInViewport();
+  await expect(layoutGuide).toHaveCSS("height", fittedHeight);
+  await selection.getByRole("button", { name: "Close selection" }).tap();
+  await expect(selection).toHaveCount(0);
+  await expect(layoutGuide).toHaveCSS("height", fittedHeight);
 });
 
 test("clearing unmatched search retains selection and returns focus", async ({
