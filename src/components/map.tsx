@@ -2,10 +2,12 @@ import cytoscape from "cytoscape";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Maximize, Minus, Plus } from "lucide-react";
 import { Button } from "./ui/button";
+import { springProgress } from "@/lib/map-motion";
 
 const mapFontFamily = '"DM Sans Variable", sans-serif';
 const maxMagnification = 3;
 const zoomStep = 1.4;
+const morphDuration = 520;
 import type { Person, Link } from "@/lib/graph";
 import { community } from "@/community";
 export function NetworkMap({
@@ -407,8 +409,8 @@ export function NetworkMap({
         const start = performance.now();
         container.setAttribute("data-map-moving", "");
         function morph(time: number) {
-          const progress = Math.min(1, (time - start) / 420);
-          const eased = progress * progress * (3 - 2 * progress);
+          const progress = Math.min(1, (time - start) / morphDuration);
+          const eased = springProgress(progress);
           cy.batch(() => {
             for (const { node, from, to } of moves) {
               node.position({
