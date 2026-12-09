@@ -11,7 +11,6 @@ import { Maximize, Minus, Plus } from "lucide-react";
 import { ProfileAvatar } from "./profile-avatar";
 import { Button } from "./ui/button";
 import {
-  clearNodesFromLabels,
   mapLabelLeader,
   mapLabelPlacements,
   placeMapCallout,
@@ -20,7 +19,7 @@ import {
 } from "@/lib/map-labels";
 import { springProgress } from "@/lib/map-motion";
 import { networkGroups } from "@/lib/network-groups";
-import { hopsFrom, relaxNetwork } from "@/lib/network-layout";
+import { hopsFrom, relaxNetwork, separateMapNodes } from "@/lib/network-layout";
 
 import type { Person, Link } from "@/lib/graph";
 import { community } from "@/community";
@@ -148,6 +147,7 @@ export function NetworkMap({
   const keyboardMap = useRef<HTMLDivElement>(null);
   const keyboardName = useRef<HTMLSpanElement>(null);
   const leaders = useRef<SVGPathElement>(null);
+  const contextLabelLayer = useRef<HTMLDivElement>(null);
   const calloutLeader = useRef<SVGPathElement>(null);
   const callout = useRef<HTMLDivElement>(null);
   const refreshLabels = useRef<() => void>(null);
@@ -250,7 +250,7 @@ export function NetworkMap({
       layout: { name: "preset" },
       elements: [
         ...people.map((p) => ({
-          data: { id: p.id, label: p.name, labelX: 0, labelY: 7 },
+          data: { id: p.id, label: p.name },
           position: { x: 0, y: 0 },
           classes: [
             p.handle === undefined ? "accountless" : "",
@@ -336,17 +336,7 @@ export function NetworkMap({
         },
         {
           selector: "node.dense-context-node",
-          style: {
-            "text-opacity": 0,
-            "text-margin-x": (node: cytoscape.SingularElementArgument) =>
-              Number(node.data("labelX")),
-            "text-margin-y": (node: cytoscape.SingularElementArgument) =>
-              Number(node.data("labelY")),
-          },
-        },
-        {
-          selector: "node.dense-context-node.show-context-label",
-          style: { "text-opacity": 1 },
+          style: { label: "" },
         },
         {
           selector: "node.dense-focus-node",
@@ -544,18 +534,6 @@ export function NetworkMap({
     }
 
     function positionLabels() {
-      leaders.current?.setAttribute(
-        "d",
-        Array.from(visibleLabels, ([id, { anchor }]) => {
-          if (anchor === "default") return "";
-          const node = cy.getElementById(id);
-          return mapLabelLeader(
-            nodeBody(node),
-            node.renderedBoundingBox(labelOnly),
-          );
-        }).join(""),
-      );
-
       const element = callout.current;
       if (!element) return;
       const id = keyboardId ?? hoveredId ?? currentSelection.current;
@@ -594,57 +572,101 @@ export function NetworkMap({
       calloutLeader.current?.setAttribute("d", mapLabelLeader(bounds, box));
     }
 
+    const ambientLabels = contextLabelLayer.current;
+    const labelElements = new Map<string, HTMLSpanElement>();
+    const labelMetrics = document.createElement("canvas").getContext("2d");
+    const labelWidths = new Map<string, number>();
+    if (labelMetrics && contextNodes) {
+      labelMetrics.font = `600 11px ${mapFontFamily}`;
+      contextNodes.forEach((node) => {
+        const name = String(node.data("label"));
+        labelWidths.set(
+          node.id(),
+          Math.ceil(labelMetrics.measureText(name).width) + 8,
+        );
+      });
+    }
+
     function updateContextLabels() {
       labelFrame = 0;
-      if (!contextNodes) return;
-      const zoom = cy.zoom();
-      const showNames =
-        zoom >= 0.95 &&
-        zoom >= fittedZoom.current * 1.6 &&
-        !host.current?.hasAttribute("data-map-moving");
+      if (!contextNodes || !ambientLabels) return;
+      const showNames = !host.current?.hasAttribute("data-map-moving");
+      const bounds = host.current?.getBoundingClientRect();
+      const overlays = bounds
+        ? Array.from(
+            host.current
+              ?.closest(".atlas")
+              ?.querySelectorAll(
+                ".people-panel, .actions, .map-foot, .map-info",
+              ) ?? [],
+            (element) => {
+              const box = element.getBoundingClientRect();
+              return {
+                box: {
+                  x1: box.left - bounds.left,
+                  x2: box.right - bounds.left,
+                  y1: box.top - bounds.top,
+                  y2: box.bottom - bounds.top,
+                },
+              };
+            },
+          )
+        : [];
       const next = showNames
         ? placeMapLabels(
-            contextNodes.map((node) => {
-              const box = node.renderedBoundingBox(labelOnly);
-              const x = Number(node.data("labelX")) * zoom;
-              const y = (Number(node.data("labelY")) - 7) * zoom;
-              const base = {
-                x1: box.x1 - x,
-                x2: box.x2 - x,
-                y1: box.y1 - y,
-                y2: box.y2 - y,
-              };
-              return {
-                id: node.id(),
-                placements: mapLabelPlacements(base, nodeBody(node), zoom),
-              };
-            }),
+            contextNodes
+              .toArray()
+              .filter(
+                (node) =>
+                  labelWidths.has(node.id()) &&
+                  inViewport(node.renderedPosition()),
+              )
+              .map((node) => {
+                const width = labelWidths.get(node.id())!;
+                return {
+                  id: node.id(),
+                  placements: mapLabelPlacements(
+                    { width, height: 16 },
+                    nodeBody(node),
+                  ),
+                };
+              }),
             [
-              ...cy.nodes().map((node) => ({
-                owner: node.id(),
-                box: nodeBody(node),
-              })),
+              ...cy
+                .nodes()
+                .map((node) => ({ owner: node.id(), box: nodeBody(node) })),
               ...focusElements.map((element) => ({
                 box: element.renderedBoundingBox(labelOnly),
               })),
+              ...overlays,
             ],
             { width: cy.width(), height: cy.height() },
             anchors,
           )
         : new Map();
-      cy.batch(() => {
-        for (const id of visibleLabels.keys()) {
-          if (!next.has(id))
-            cy.getElementById(id).removeClass("show-context-label");
+      for (const [id, element] of labelElements) {
+        if (next.has(id)) continue;
+        element.remove();
+        labelElements.delete(id);
+      }
+      const lines = [];
+      for (const [id, { box, anchor }] of next) {
+        const node = cy.getElementById(id).nodes().first();
+        let element = labelElements.get(id);
+        if (!element) {
+          element = document.createElement("span");
+          element.className = "map-context-name";
+          element.textContent = String(node.data("label"));
+          element.dataset.personId = id;
+          element.style.width = `${labelWidths.get(id)}px`;
+          labelElements.set(id, element);
+          ambientLabels.append(element);
         }
-        for (const [id, { offset }] of next) {
-          const node = cy.getElementById(id);
-          if (!visibleLabels.has(id)) {
-            node.data({ labelX: offset.x / zoom, labelY: 7 + offset.y / zoom });
-            node.addClass("show-context-label");
-          }
-        }
-      });
+        element.style.transform = `translate3d(${box.x1}px, ${box.y1}px, 0)`;
+        element.dataset.anchor = anchor;
+        lines.push(mapLabelLeader(nodeBody(node), box));
+      }
+      leaders.current?.setAttribute("d", lines.join(""));
       visibleLabels = next;
       positionLabels();
     }
@@ -744,6 +766,7 @@ export function NetworkMap({
       cy.on("render", positionLabels);
       refreshLabels.current = () => {
         dismissedReveal = false;
+        scheduleContextLabels();
         positionLabels();
       };
     }
@@ -868,16 +891,22 @@ export function NetworkMap({
         cy.nodes().positions(
           (node) => positions.get(node.id()) ?? node.position(),
         );
-        const moves = clearNodesFromLabels(
-          cy.nodes(".dense-context-node").map((node) => ({
-            id: node.id(),
-            box: node.boundingBox({ includeLabels: false }),
-          })),
-          focusElements.map((element) => element.boundingBox(labelOnly)),
-          cy
-            .nodes(".dense-focus-node")
-            .map((node) => node.boundingBox({ includeLabels: false })),
+      }
+      const anchored = cy
+        .nodes()
+        .toArray()
+        .filter((node) =>
+          pathOrder ? pathOrder.has(node.id()) : node.id() === origin,
         );
+      const movableFocus = cy
+        .nodes()
+        .toArray()
+        .filter((node) => activeIds.has(node.id()) && !anchored.includes(node));
+      const bodyBox = (node: cytoscape.NodeSingular) =>
+        node.boundingBox({ includeLabels: false });
+      const boxesFor = (nodes: cytoscape.NodeSingular[]) =>
+        nodes.map((node) => ({ id: node.id(), box: bodyBox(node) }));
+      function moveNodes(moves: Map<string, cytoscape.Position>) {
         cy.batch(() => {
           for (const [id, offset] of moves) {
             const node = cy.getElementById(id);
@@ -886,6 +915,16 @@ export function NetworkMap({
           }
         });
       }
+      moveNodes(
+        separateMapNodes(boxesFor(movableFocus), anchored.map(bodyBox)),
+      );
+      moveNodes(
+        separateMapNodes(
+          boxesFor(cy.nodes(".context-node").toArray()),
+          [...anchored, ...movableFocus].map(bodyBox),
+          focusElements.map((element) => element.boundingBox(labelOnly)),
+        ),
+      );
       // Fit the radial neighborhood or the entire ordered path around its center.
       const nodesAndEdges = cy
         .elements()
@@ -1046,6 +1085,7 @@ export function NetworkMap({
       refreshLabels.current = null;
       if (keyboardName.current) keyboardName.current.textContent = "";
       if (callout.current) callout.current.hidden = true;
+      ambientLabels?.replaceChildren();
       leaders.current?.removeAttribute("d");
       calloutLeader.current?.removeAttribute("d");
       cy.off("render", positionAvatars);
@@ -1132,6 +1172,7 @@ export function NetworkMap({
               <path ref={leaders} />
               <path className="map-callout-leader" ref={calloutLeader} />
             </svg>
+            <div ref={contextLabelLayer} />
             <div className="map-name-callout" ref={callout} hidden />
           </div>
         )}
