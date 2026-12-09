@@ -101,12 +101,6 @@ p {
   outline: 3px solid var(--color-ring);
   outline-offset: 3px;
 }
-.map-hit-surface {
-  position: absolute;
-  inset: 1px 0;
-  cursor: pointer;
-  touch-action: pan-y pinch-zoom;
-}
 .map-zoom,
 .map-relationship-tools {
   display: flex;
@@ -373,9 +367,11 @@ p {
   background-color: #edf5ee;
   background-image: radial-gradient(#c2d5c8 1px, transparent 1px);
   background-size: 20px 20px;
+  touch-action: none;
+  cursor: grab;
 }
-.atlas .map-hit-surface {
-  inset: 0;
+.atlas .network-map:active {
+  cursor: grabbing;
 }
 .atlas .people-panel {
   position: absolute;

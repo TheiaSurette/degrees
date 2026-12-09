@@ -1,11 +1,5 @@
 import cytoscape from "cytoscape";
-import {
-  useEffect,
-  useRef,
-  useState,
-  type MouseEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Maximize, Minus, Plus } from "lucide-react";
 import { Button } from "./ui/button";
 
@@ -48,8 +42,9 @@ export function NetworkMap({
     offset: cytoscape.Position;
   }>(null);
   const [fontReady, setFontReady] = useState(false);
-  const [magnification, setMagnification] = useState(1);
-  const magnified = magnification > 1;
+  const [canZoomIn, setCanZoomIn] = useState(false);
+  const [canZoomOut, setCanZoomOut] = useState(false);
+  const [canFit, setCanFit] = useState(false);
   const select = useRef(onSelect);
   const currentSelection = useRef(selected);
   currentSelection.current = selected;
@@ -99,8 +94,8 @@ export function NetworkMap({
       autounselectify: true,
       boxSelectionEnabled: false,
       minZoom: 0.001,
-      userZoomingEnabled: false,
-      userPanningEnabled: false,
+      userZoomingEnabled: true,
+      userPanningEnabled: true,
       layout: { name: "preset" },
       elements: [
         ...people.map((p) => ({
@@ -272,6 +267,19 @@ export function NetworkMap({
     });
     core.current = cy;
     cy.nodes().panify();
+    function syncControls() {
+      const zoom = cy.zoom();
+      const pan = cy.pan();
+      const zoomed = zoom > cy.minZoom() * 1.001;
+      setCanZoomOut(zoomed);
+      setCanZoomIn(zoom < cy.maxZoom() * 0.999);
+      setCanFit(
+        zoomed ||
+          Math.hypot(pan.x - fitCenter.current.x, pan.y - fitCenter.current.y) >
+            0.5,
+      );
+    }
+    cy.on("zoom pan", syncControls);
     cy.on("tap", "node", (event) => select.current(event.target.id()));
     let morphFrame = 0;
     const fit = () => {
@@ -349,22 +357,21 @@ export function NetworkMap({
         0.001,
         Math.min((cy.width() - 32) / width, (clearHeight - 32) / height, 1.35),
       );
+      cy.minZoom(fittedZoom.current);
+      cy.maxZoom(fittedZoom.current * maxMagnification);
       cy.zoom(fittedZoom.current);
       cy.pan(fitCenter.current);
-      cy.userPanningEnabled(false);
-      setMagnification(1);
+      syncControls();
     };
     fitMap.current = fit;
     fit();
     function restoreCamera(level: number, offset: { x: number; y: number }) {
-      if (level <= 1) return;
       cy.zoom(fittedZoom.current * level);
       cy.pan({
         x: fitCenter.current.x + offset.x,
         y: fitCenter.current.y + offset.y,
       });
-      cy.userPanningEnabled(true);
-      setMagnification(level);
+      syncControls();
     }
     const previous = camera.current;
     if (previous?.origin === origin && previous.destination === destination) {
@@ -472,40 +479,11 @@ export function NetworkMap({
   function zoomBy(factor: number) {
     const cy = core.current;
     if (!cy) return;
-    const next = Math.min(
-      maxMagnification,
-      Math.max(1, magnification * factor),
-    );
-    if (next === 1) {
-      fitMap.current?.();
-      return;
-    }
+    // Keep the map point at the center of the viewport fixed for button zoom.
     cy.zoom({
-      level: fittedZoom.current * next,
+      level: Math.max(cy.minZoom(), Math.min(cy.maxZoom(), cy.zoom() * factor)),
       renderedPosition: fitCenter.current,
     });
-    cy.userPanningEnabled(true);
-    setMagnification(next);
-  }
-
-  function selectOnFit(event: MouseEvent<HTMLDivElement>) {
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const x = event.clientX - bounds.left;
-    const y = event.clientY - bounds.top;
-    let nearest: string | undefined;
-    let nearestDistance = Infinity;
-    core.current?.nodes().forEach((node) => {
-      const position = node.renderedPosition();
-      const distance = Math.hypot(position.x - x, position.y - y);
-      if (
-        distance <= Math.max(12, node.renderedOuterWidth() / 2) &&
-        distance < nearestDistance
-      ) {
-        nearest = node.id();
-        nearestDistance = distance;
-      }
-    });
-    if (nearest) onSelect(nearest);
   }
 
   return (
@@ -522,15 +500,6 @@ export function NetworkMap({
           ref={layoutGuide}
           aria-hidden="true"
         />
-        {!magnified && (
-          // Cytoscape captures touch gestures. Native clicks here still allow
-          // page scrolling at fit, while the graph handles gestures when zoomed.
-          <div
-            className="map-hit-surface"
-            aria-hidden="true"
-            onClick={selectOnFit}
-          />
-        )}
       </div>
       <div className="map-foot">
         <div className="map-zoom" role="group" aria-label="Map zoom">
@@ -539,8 +508,8 @@ export function NetworkMap({
             size="icon"
             variant="ghost"
             aria-label="Zoom out"
-            aria-disabled={!magnified}
-            onClick={() => magnified && zoomBy(1 / zoomStep)}
+            aria-disabled={!canZoomOut}
+            onClick={() => canZoomOut && zoomBy(1 / zoomStep)}
           >
             <Minus />
           </Button>
@@ -549,8 +518,8 @@ export function NetworkMap({
             size="icon"
             variant="ghost"
             aria-label="Zoom in"
-            aria-disabled={magnification >= maxMagnification}
-            onClick={() => magnification < maxMagnification && zoomBy(zoomStep)}
+            aria-disabled={!canZoomIn}
+            onClick={() => canZoomIn && zoomBy(zoomStep)}
           >
             <Plus />
           </Button>
@@ -559,8 +528,8 @@ export function NetworkMap({
             size="icon"
             variant="ghost"
             aria-label="Fit map"
-            aria-disabled={!magnified}
-            onClick={() => magnified && fitMap.current?.()}
+            aria-disabled={!canFit}
+            onClick={() => canFit && fitMap.current?.()}
           >
             <Maximize />
           </Button>

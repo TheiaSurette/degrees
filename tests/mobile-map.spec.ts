@@ -102,51 +102,102 @@ test("clearing unmatched search retains selection and returns focus", async ({
   ).toContainText("Sam Ortiz");
 });
 
-test("the full-screen map pans by touch only when zoomed", async ({
+test("the map pans from fit and supports pinch zoom", async ({
   page,
   isMobile,
 }) => {
-  test.skip(!isMobile, "This checks touch gestures on the mobile map.");
+  test.skip(!isMobile, "This checks direct touch gestures.");
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/");
   const map = page.getByRole("img", { name: /relationship map/i });
   await expect(map.locator("canvas").first()).toBeVisible();
+  const fit = page.getByRole("button", { name: "Fit map" });
+  const zoomOut = page.getByRole("button", { name: "Zoom out" });
   const client = await page.context().newCDPSession(page);
-  const swipe = async (distance: number) => {
-    const box = (await map.boundingBox())!;
-    const x = box.x + box.width / 2;
-    const y = box.y + box.height / 2;
+  await expect(fit).toBeDisabled();
+
+  await client.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: 115, y: 305 }],
+  });
+  for (let step = 1; step <= 6; step++) {
     await client.send("Input.dispatchTouchEvent", {
-      type: "touchStart",
-      touchPoints: [{ x, y }],
+      type: "touchMove",
+      touchPoints: [{ x: 115 + step * 9, y: 305 }],
     });
-    for (let step = 1; step <= 6; step++) {
-      await client.send("Input.dispatchTouchEvent", {
-        type: "touchMove",
-        touchPoints: [{ x, y: y + (distance * step) / 6 }],
-      });
-    }
-    await client.send("Input.dispatchTouchEvent", {
-      type: "touchCancel",
-      touchPoints: [],
-    });
-  };
-  await swipe(-90);
+  }
+  await client.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+
+  await expect(fit).toBeEnabled();
+  await expect(zoomOut).toBeDisabled();
   await expect(
     page.getByRole("group", { name: "Selected profile" }),
   ).toHaveCount(0);
-  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await fit.tap();
+  await expect(fit).toBeDisabled();
 
-  await page.getByRole("button", { name: "Zoom in" }).click();
-  const beforePan = await map.screenshot();
-  const scrollBefore = await page.evaluate(() => scrollY);
-  await swipe(74);
-  await expect
-    .poll(async () => (await map.screenshot()).equals(beforePan))
-    .toBe(false);
-  expect(await page.evaluate(() => scrollY)).toBe(scrollBefore);
-  await page.getByRole("button", { name: "Fit map" }).click();
-  await expect(page.getByRole("button", { name: "Zoom out" })).toBeDisabled();
+  await client.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [
+      { x: 134, y: 315, id: 1 },
+      { x: 186, y: 315, id: 2 },
+    ],
+  });
+  for (let step = 1; step <= 6; step++) {
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [
+        { x: 134 - step * 5, y: 315, id: 1 },
+        { x: 186 + step * 5, y: 315, id: 2 },
+      ],
+    });
+  }
+  await client.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+
+  await expect(zoomOut).toBeEnabled();
+  await expect(fit).toBeEnabled();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await fit.tap();
+  await expect(fit).toBeDisabled();
+  await expect(zoomOut).toBeDisabled();
+});
+
+test("dragging and wheel zoom work from the fitted desktop view", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "This checks direct mouse gestures.");
+  await page.goto("/");
+  const map = page.getByRole("img", { name: /relationship map/i });
+  await expect(map.locator("canvas").first()).toBeVisible();
+  const fit = page.getByRole("button", { name: "Fit map" });
+  const zoomOut = page.getByRole("button", { name: "Zoom out" });
+  await expect(fit).toBeDisabled();
+  await page.mouse.move(410, 352);
+  await page.mouse.down();
+  await page.mouse.move(490, 390, { steps: 8 });
+  await page.mouse.up();
+  await expect(fit).toBeEnabled();
+  await expect(zoomOut).toBeDisabled();
+  await expect(
+    page.getByRole("group", { name: "Selected profile" }),
+  ).toHaveCount(0);
+  await fit.click();
+  await expect(fit).toBeDisabled();
+
+  await page.mouse.move(470, 350);
+  await page.mouse.wheel(0, -210);
+  await expect(zoomOut).toBeEnabled();
+  await expect(fit).toBeEnabled();
+  await fit.click();
+  await expect(fit).toBeDisabled();
+  await expect(zoomOut).toBeDisabled();
 });
 
 test("forced colors still distinguish a selected profile", async ({ page }) => {
