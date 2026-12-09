@@ -2,12 +2,13 @@ import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { Network } from "lucide-react";
 import { Explorer } from "./components/explorer";
-import { demo } from "./lib/demo";
+import { demo, largeDemo } from "./lib/demo";
 import { community } from "./community";
 import "@fontsource-variable/manrope/wght.css";
 import "@fontsource-variable/dm-sans/wght.css";
 import "./style.css";
-const member = new URLSearchParams(location.search).has("members");
+const params = new URLSearchParams(location.search);
+const member = params.has("members");
 const MemberApp = lazy(() => import("./components/member-app"));
 document.documentElement.style.setProperty("--brand", community.accent);
 document.title = community.name + " · Network explorer";
@@ -30,7 +31,10 @@ createRoot(document.getElementById("root")!).render(
         <MemberApp />
       </Suspense>
     ) : (
-      <Explorer graph={demo} isDemo />
+      <Explorer
+        graph={params.get("demo") === "small" ? demo : largeDemo}
+        isDemo
+      />
     )}
   </>,
 );

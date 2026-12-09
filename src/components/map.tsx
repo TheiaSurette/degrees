@@ -4,12 +4,6 @@ import { Maximize, Minus, Plus } from "lucide-react";
 import { Button } from "./ui/button";
 import { springProgress } from "@/lib/map-motion";
 
-const mapFontFamily = '"DM Sans Variable", sans-serif';
-const maxMagnification = 3;
-const zoomStep = 1.4;
-const morphDuration = 520;
-const morphStagger = 48;
-const morphDurationVariation = 35;
 import type { Person, Link } from "@/lib/graph";
 import { community } from "@/community";
 import {
@@ -17,6 +11,62 @@ import {
   linePatterns,
   relationshipLine,
 } from "@/lib/relationship-types";
+
+const mapFontFamily = '"DM Sans Variable", sans-serif';
+const maxMagnification = 3;
+const zoomStep = 1.4;
+const morphDuration = 520;
+const morphStagger = 48;
+const morphDurationVariation = 35;
+const denseContextThreshold = 40;
+const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+
+function denseBackgroundPosition(
+  index: number,
+  count: number,
+  horizontalRadius: number,
+  verticalRadius: number,
+  path?: { length: number; vertical: boolean },
+) {
+  if (!path) {
+    // Give nearby entries nearby sectors while spreading points within a sector.
+    const sectors = Math.ceil(Math.sqrt(count) / 1.3);
+    const sectorSize = Math.ceil(count / sectors);
+    const slot = index % sectorSize;
+    const inner = 1.25;
+    const outer = Math.max(2, Math.sqrt(count / 48));
+    const radius = Math.sqrt(
+      inner ** 2 + ((slot + 0.5) / sectorSize) * (outer ** 2 - inner ** 2),
+    );
+    const angle =
+      (Math.floor(index / sectorSize) * 2 * Math.PI) / sectors +
+      ((slot * goldenAngle) % (2 * Math.PI)) / sectors;
+    return {
+      x: Math.cos(angle) * radius * horizontalRadius,
+      y: Math.sin(angle) * radius * verticalRadius,
+    };
+  }
+
+  // Put background profiles on both sides of the chain and leave its labels
+  // an open corridor. Area grows with the number of profiles.
+  const perSide = Math.ceil(count / 2);
+  const columns = Math.ceil(Math.sqrt(perSide));
+  const rows = Math.ceil(perSide / columns);
+  const slot = index % perSide;
+  const column = Math.floor(slot / rows);
+  const row = slot % rows;
+  const side = index < perSide ? -1 : 1;
+  const pathSpacing = path.vertical ? 62 : 175;
+  const rowSpacing = Math.max(
+    25,
+    ((path.length - 1) * pathSpacing) / Math.max(1, rows - 1),
+  );
+  const along =
+    (row - (rows - 1) / 2) * rowSpacing + Math.sin(index * goldenAngle) * 5;
+  const across = side * (path.vertical ? 130 + column * 17 : 92 + column * 20);
+  return path.vertical ? { x: across, y: along } : { x: along, y: across };
+}
+
 export function NetworkMap({
   people,
   links,
@@ -90,6 +140,7 @@ export function NetworkMap({
       (p) => p.id !== origin && activeIds.has(p.id),
     );
     const background = people.filter((p) => !activeIds.has(p.id));
+    const denseContext = background.length >= denseContextThreshold;
     const angles = new Map(
       neighbors.map((person, index) => [
         person.id,
@@ -118,6 +169,11 @@ export function NetworkMap({
             p.id === destination ? "destination" : "",
             p.id === currentSelection.current ? "selected-profile" : "",
             activeIds.has(p.id) ? "" : "context-node",
+            denseContext
+              ? activeIds.has(p.id)
+                ? "dense-focus-node"
+                : "dense-context-node"
+              : "",
             !pathOrder && Math.sin(angles.get(p.id) ?? 0) < 0
               ? "above-origin"
               : "",
@@ -127,14 +183,18 @@ export function NetworkMap({
           const adjacent = e.a === origin ? e.b : e.a;
           const hasLabel = labeledLinks.has(e);
           const line = relationshipLine(e);
+          const edgeClass = !hasLabel
+            ? "context-link"
+            : pathOrder
+              ? "traced-link"
+              : Math.cos(angles.get(adjacent)!) < 0
+                ? "link-left"
+                : "link-right";
+          const densityClass = hasLabel
+            ? "dense-focus-link"
+            : "dense-context-link";
           return {
-            classes: !hasLabel
-              ? "context-link"
-              : pathOrder
-                ? "traced-link"
-                : Math.cos(angles.get(adjacent)!) < 0
-                  ? "link-left"
-                  : "link-right",
+            classes: denseContext ? `${edgeClass} ${densityClass}` : edgeClass,
             data: {
               id: "edge-" + e.a + "-" + e.b,
               source: e.a,
@@ -180,6 +240,18 @@ export function NetworkMap({
             "text-wrap": "wrap",
             "text-max-width": "80px",
           },
+        },
+        {
+          selector: "node.dense-context-node",
+          style: { label: "" },
+        },
+        {
+          selector: "node.dense-context-node.show-context-label",
+          style: { label: "data(label)" },
+        },
+        {
+          selector: "node.dense-focus-node",
+          style: { "font-size": 21 },
         },
         {
           selector: "node.above-origin",
@@ -299,6 +371,14 @@ export function NetworkMap({
           selector: "edge.context-link[strokeColor]",
           style: { width: 1.5 },
         },
+        {
+          selector: "edge.dense-focus-link",
+          style: { "font-size": 15 },
+        },
+        {
+          selector: "edge.dense-context-link",
+          style: { opacity: 0.28 },
+        },
         ...Object.entries(linePatterns).map(([pattern, dash]) => ({
           selector: `edge[pattern = "${pattern}"]`,
           style: {
@@ -311,10 +391,18 @@ export function NetworkMap({
     });
     core.current = cy;
     cy.nodes().panify();
+    const contextNodes = denseContext ? cy.nodes(".dense-context-node") : null;
+    let contextLabelsVisible = false;
     function syncControls() {
       const zoom = cy.zoom();
       const pan = cy.pan();
       const zoomed = zoom > cy.minZoom() * 1.001;
+      const showContextLabels =
+        zoom >= 0.95 && zoom >= fittedZoom.current * 1.6;
+      if (contextNodes && showContextLabels !== contextLabelsVisible) {
+        contextLabelsVisible = showContextLabels;
+        contextNodes.toggleClass("show-context-label", showContextLabels);
+      }
       setCanZoomOut(zoomed);
       setCanZoomIn(zoom < cy.maxZoom() * 0.999);
       setCanFit(
@@ -368,6 +456,17 @@ export function NetworkMap({
         if (!pathOrder && id === origin) return { x: 0, y: 0 };
         const contextIndex = backgroundIndices.get(id);
         if (contextIndex !== undefined) {
+          if (denseContext) {
+            return denseBackgroundPosition(
+              contextIndex,
+              background.length,
+              horizontalRadius,
+              verticalRadius,
+              path
+                ? { length: path.length, vertical: verticalPath }
+                : undefined,
+            );
+          }
           if (pathOrder) {
             // Spread additional profiles along both sides of the chain.
             const side = contextIndex % 2 ? 1 : -1;
@@ -405,7 +504,7 @@ export function NetworkMap({
         Math.min((cy.width() - 32) / width, (clearHeight - 32) / height, 1.35),
       );
       cy.minZoom(fittedZoom.current);
-      cy.maxZoom(fittedZoom.current * maxMagnification);
+      cy.maxZoom(fittedZoom.current * (denseContext ? 6 : maxMagnification));
       cy.zoom(fittedZoom.current);
       cy.pan(fitCenter.current);
       syncControls();

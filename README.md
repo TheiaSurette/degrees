@@ -1,6 +1,6 @@
 # Degrees
 
-An MIT-licensed relationship map for communities. Each fork owns one graph. The public demo ships with seven fictional people and two equally short routes from Maya to Sam.
+An MIT-licensed relationship map for communities. Each fork owns one graph. The public demo has 247 fictional people, including members and accountless profiles, with General, Family, Friendship, Work, and mixed links. The compact seven-person demo is available at `/?demo=small`.
 
 ## Run the demo
 
