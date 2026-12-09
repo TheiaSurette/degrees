@@ -1,5 +1,16 @@
 import cytoscape from "cytoscape";
-import { useEffect, useRef } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
+import { Maximize, Minus, Plus } from "lucide-react";
+import { Button } from "./ui/button";
+
+const maxMagnification = 3;
+const zoomStep = 1.4;
 import type { Person, Link } from "@/lib/graph";
 import { community } from "@/community";
 export function NetworkMap({
@@ -7,40 +18,63 @@ export function NetworkMap({
   links,
   origin,
   onSelect,
+  selected,
+  destination,
+  children,
 }: {
   people: Person[];
   links: Link[];
   origin: string;
   onSelect: (id: string) => void;
+  selected?: string;
+  destination?: string;
+  children?: ReactNode;
 }) {
   const host = useRef<HTMLDivElement>(null);
+  const core = useRef<cytoscape.Core>(null);
+  const fitMap = useRef<() => void>(null);
+  const fittedZoom = useRef(1);
+  const [magnification, setMagnification] = useState(1);
+  const magnified = magnification > 1;
   const select = useRef(onSelect);
+  const currentSelection = useRef(selected);
+  currentSelection.current = selected;
   select.current = onSelect;
   useEffect(() => {
     if (!host.current) return;
-    const others = people.filter((p) => p.id !== origin);
+    const others = new Map(
+      people.filter((p) => p.id !== origin).map((p, index) => [p.id, index]),
+    );
     const cy = cytoscape({
       container: host.current,
       autoungrabify: true,
+      autounselectify: true,
+      boxSelectionEnabled: false,
+      minZoom: 0.001,
       userZoomingEnabled: false,
       userPanningEnabled: false,
       layout: { name: "preset" },
       elements: [
-        ...people.map((p) => {
-          const i = others.indexOf(p),
-            angle =
-              (i * 2 * Math.PI) / Math.max(1, others.length) - Math.PI / 4;
-          return {
-            data: { id: p.id, label: p.name },
-            position:
-              p.id === origin
-                ? { x: 0, y: 0 }
-                : { x: Math.cos(angle) * 235, y: Math.sin(angle) * 144 },
-            classes: p.id === origin ? "origin" : "",
-          };
-        }),
+        ...people.map((p) => ({
+          data: { id: p.id, label: p.name },
+          position: { x: 0, y: 0 },
+          classes: [
+            p.id === origin ? "origin" : "",
+            p.id === destination ? "destination" : "",
+            p.id === currentSelection.current ? "selected-profile" : "",
+            p.id !== origin &&
+            Math.sin(
+              (others.get(p.id)! * 2 * Math.PI) / others.size - Math.PI / 4,
+            ) < 0
+              ? "above-origin"
+              : "",
+          ].join(" "),
+        })),
         ...links.map((e) => ({
-          classes: e.a !== origin && e.b !== origin ? "neighbor-link" : "",
+          classes: [
+            e.a !== origin && e.b !== origin ? "neighbor-link" : "",
+            destination ? "traced-link" : "",
+          ].join(" "),
           data: {
             id: "edge-" + e.a + "-" + e.b,
             source: e.a,
@@ -59,8 +93,8 @@ export function NetworkMap({
             "border-color": "#315f5a",
             "border-width": 2,
             label: "data(label)",
-            "font-family": "sans-serif",
-            "font-size": 14,
+            "font-family": "DM Sans Variable, sans-serif",
+            "font-size": 15,
             "font-weight": 600,
             color: "#1c3643",
             "text-valign": "bottom",
@@ -71,6 +105,13 @@ export function NetworkMap({
           },
         },
         {
+          selector: "node.above-origin",
+          style: {
+            "text-valign": "top",
+            "text-margin-y": -7,
+          },
+        },
+        {
           selector: ".origin",
           style: {
             width: 34,
@@ -78,22 +119,52 @@ export function NetworkMap({
             "background-color": community.accent,
             "border-width": 5,
             "border-color": "#b5dbbb",
+            "text-margin-y": 18,
+          },
+        },
+        {
+          selector: "node.destination",
+          style: {
+            shape: "diamond",
+            width: 32,
+            height: 32,
+            "background-color": "#d9eae2",
+            "border-color": "#17463a",
+            "border-width": 3,
+          },
+        },
+        {
+          selector: "node.selected-profile",
+          style: {
+            "outline-color": "#17463a",
+            "outline-width": 2,
+            "outline-offset": 4,
+            "outline-opacity": 1,
           },
         },
         {
           selector: "edge",
           style: {
-            width: 1.5,
-            "line-color": "#97aaa6",
+            width: 1.75,
+            "line-color": "#5b756c",
             label: "data(label)",
-            "font-family": "sans-serif",
-            "font-size": 11,
+            "font-family": "DM Sans Variable, sans-serif",
+            "font-size": 12,
             color: "#455c55",
             "text-background-color": "#f4f8f6",
             "text-background-opacity": 1,
             "text-background-padding": "3px",
             "text-rotation": "autorotate",
+            "text-margin-y": -9,
             "curve-style": "straight",
+          },
+        },
+        {
+          selector: "edge.traced-link",
+          style: {
+            width: 3.5,
+            "line-color": "#226252",
+            color: "#17463a",
           },
         },
         {
@@ -102,36 +173,164 @@ export function NetworkMap({
             "curve-style": "unbundled-bezier",
             "control-point-distances": [125],
             "control-point-weights": [0.5],
+            "text-margin-x": 24,
+            "text-margin-y": -24,
           },
         },
       ],
     });
-    cy.on("tap", "node", (e) => select.current(e.target.id()));
+    core.current = cy;
+    cy.nodes().panify();
+    cy.on("tap", "node", (event) => select.current(event.target.id()));
     const fit = () => {
       cy.resize();
-      // The origin is at (0, 0). Fit bounds symmetrically around it.
+      const horizontalRadius = Math.min(
+        235,
+        Math.max(135, cy.width() / 2 - 20),
+      );
+      const verticalRadius = Math.min(144, Math.max(100, cy.height() / 2 - 20));
+      cy.nodes().positions((node) => {
+        if (node.id() === origin) return { x: 0, y: 0 };
+        const index = others.get(node.id())!;
+        const angle = (index * 2 * Math.PI) / others.size - Math.PI / 4;
+        return {
+          x: Math.cos(angle) * horizontalRadius,
+          y: Math.sin(angle) * verticalRadius,
+        };
+      });
+      // Keep the origin at the center and fit both sides of the graph around it.
       const box = cy.elements().boundingBox();
       const width = Math.max(1, Math.abs(box.x1), Math.abs(box.x2)) * 2;
       const height = Math.max(1, Math.abs(box.y1), Math.abs(box.y2)) * 2;
-      cy.zoom(
+      fittedZoom.current = Math.max(
+        0.001,
         Math.min((cy.width() - 32) / width, (cy.height() - 32) / height, 1.35),
       );
+      cy.zoom(fittedZoom.current);
       cy.pan({ x: cy.width() / 2, y: cy.height() / 2 });
+      cy.userPanningEnabled(false);
+      setMagnification(1);
     };
+    fitMap.current = fit;
     fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(host.current);
+    let observedWidth = cy.width();
+    let observedHeight = cy.height();
+    const observer = new ResizeObserver(() => {
+      cy.resize();
+      if (cy.width() !== observedWidth || cy.height() !== observedHeight) {
+        observedWidth = cy.width();
+        observedHeight = cy.height();
+        fit();
+      }
+    });
+    observer.observe(host.current);
     return () => {
-      ro.disconnect();
+      observer.disconnect();
+      core.current = null;
+      fitMap.current = null;
       cy.destroy();
     };
-  }, [people, links, origin]);
+  }, [people, links, origin, destination]);
+
+  useEffect(() => {
+    core.current?.nodes().forEach((node) => {
+      node.toggleClass("selected-profile", node.id() === selected);
+    });
+  }, [selected]);
+
+  function zoomBy(factor: number) {
+    const cy = core.current;
+    if (!cy) return;
+    const next = Math.min(
+      maxMagnification,
+      Math.max(1, magnification * factor),
+    );
+    if (next === 1) {
+      fitMap.current?.();
+      return;
+    }
+    cy.zoom({
+      level: fittedZoom.current * next,
+      renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 },
+    });
+    cy.userPanningEnabled(true);
+    setMagnification(next);
+  }
+
+  function selectOnFit(event: MouseEvent<HTMLDivElement>) {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX - bounds.left;
+    const y = event.clientY - bounds.top;
+    let nearest: string | undefined;
+    let nearestDistance = Infinity;
+    core.current?.nodes().forEach((node) => {
+      const position = node.renderedPosition();
+      const distance = Math.hypot(position.x - x, position.y - y);
+      if (
+        distance <= Math.max(12, node.renderedOuterWidth() / 2) &&
+        distance < nearestDistance
+      ) {
+        nearest = node.id();
+        nearestDistance = distance;
+      }
+    });
+    if (nearest) onSelect(nearest);
+  }
+
   return (
-    <div
-      className="network-map"
-      role="img"
-      aria-label="Relationship map. Select people using the directory or the list below."
-      ref={host}
-    />
+    <>
+      <div className="map-viewport">
+        <div
+          className="network-map"
+          role="img"
+          aria-label="Relationship map. Select people with Find a person or use the relationship text beside the map."
+          ref={host}
+        />
+        {!magnified && (
+          // Cytoscape captures touch gestures. Native clicks here still allow
+          // page scrolling at fit, while the graph handles gestures when zoomed.
+          <div
+            className="map-hit-surface"
+            aria-hidden="true"
+            onClick={selectOnFit}
+          />
+        )}
+      </div>
+      <div className="map-foot">
+        <div className="map-zoom" role="group" aria-label="Map zoom">
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label="Zoom out"
+            aria-disabled={!magnified}
+            onClick={() => magnified && zoomBy(1 / zoomStep)}
+          >
+            <Minus />
+          </Button>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label="Zoom in"
+            aria-disabled={magnification >= maxMagnification}
+            onClick={() => magnification < maxMagnification && zoomBy(zoomStep)}
+          >
+            <Plus />
+          </Button>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label="Fit map"
+            aria-disabled={!magnified}
+            onClick={() => magnified && fitMap.current?.()}
+          >
+            <Maximize />
+          </Button>
+        </div>
+        {children}
+      </div>
+    </>
   );
 }

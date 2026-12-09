@@ -4,23 +4,31 @@ test("search, trace alternate routes, recenter and return home", async ({
 }) => {
   await page.goto("/");
   await expect(page.locator("canvas").first()).toBeVisible();
-  const search = page.getByRole("textbox", { name: "Search people" });
+  const search = page.getByRole("textbox", { name: "Find a person" });
   await search.fill("@sam");
   await page.getByRole("button", { name: /Sam Ortiz @sam/ }).click();
-  await page.getByRole("button", { name: "Show path from Maya" }).click();
+  await page
+    .getByRole("button", { name: "Trace path to Sam Ortiz" })
+    .press("Enter");
   await expect(
     page.getByRole("heading", { name: "2 degrees of separation" }),
   ).toBeVisible();
   await expect(page.locator(".details")).toContainText("Jules Rivera");
+  await expect(
+    page.getByRole("heading", { name: "Maya Chen → Sam Ortiz" }),
+  ).toBeFocused();
   await page.getByRole("button", { name: "Show another path" }).click();
   await expect(page.locator(".details")).toContainText("Alex Morgan");
-  await page.getByRole("button", { name: "Center map here" }).click();
-  await expect(page.locator(".map-heading h2")).toHaveText("Sam Ortiz");
+  await page
+    .getByRole("button", { name: "Center on Sam Ortiz" })
+    .press("Enter");
+  await expect(page.getByRole("heading", { name: "Sam Ortiz" })).toBeFocused();
   await expect(
-    page.getByRole("heading", { name: "Direct connections" }),
+    page.getByRole("button", { name: "View relationships" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Back to me" }).click();
-  await expect(page.locator(".map-heading h2")).toHaveText("Maya Chen");
+  await page.getByRole("button", { name: "Back to me" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Maya Chen" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Back to me" })).toHaveCount(0);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
