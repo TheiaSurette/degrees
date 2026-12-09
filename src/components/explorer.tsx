@@ -36,10 +36,14 @@ export function Explorer({
   graph,
   isDemo = false,
   renderAddPerson,
+  renderAddRelationship,
+  peopleActions,
 }: {
   graph: Graph;
   isDemo?: boolean;
   renderAddPerson?: (select: (id: string) => void) => ReactNode;
+  renderAddRelationship?: (profile: Person, note?: string) => ReactNode;
+  peopleActions?: ReactNode;
 }) {
   const { people, links, viewer } = graph;
   const [origin, setOrigin] = useState(viewer);
@@ -286,6 +290,7 @@ export function Explorer({
               {directoryOpen ? <X /> : <Users />}
             </Button>
             {renderAddPerson?.(selectProfile)}
+            {peopleActions}
           </div>
           <p
             role="status"
@@ -388,6 +393,11 @@ export function Explorer({
               >
                 <X />
               </Button>
+              {selectedProfile.id !== viewer &&
+                renderAddRelationship?.(
+                  selectedProfile,
+                  profileNote(selectedProfile),
+                )}
             </div>
           )}
           <div className="map-info">

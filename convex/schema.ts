@@ -39,5 +39,6 @@ export default defineSchema({
     label: v.string(),
   })
     .index("by_recipient", ["recipient"])
-    .index("by_sender", ["sender"]),
+    .index("by_sender", ["sender"])
+    .index("by_sender_and_recipient", ["sender", "recipient"]),
 });

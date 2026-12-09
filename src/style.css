@@ -679,13 +679,13 @@ p {
   background: #f4e4c2;
   color: #69491e;
 }
-.add-person-overlay {
+.graph-dialog-overlay {
   position: fixed;
   inset: 0;
   z-index: 10;
   background: #17362e55;
 }
-.add-person-dialog {
+.graph-dialog {
   position: fixed;
   z-index: 11;
   top: 50%;
@@ -700,16 +700,16 @@ p {
   background: #fcfefc;
   box-shadow: 0 12px 44px #183d3038;
 }
-.add-person-dialog form {
+.graph-dialog form {
   display: grid;
   gap: 12px;
   margin-top: 14px;
 }
-.add-person-dialog label {
+.graph-dialog label {
   display: block;
   font-weight: 650;
 }
-.add-person-dialog input {
+.graph-dialog input {
   display: block;
   width: 100%;
   min-height: 44px;
@@ -720,12 +720,47 @@ p {
   background: #fff;
   font-weight: 400;
 }
-.add-person-actions {
+.graph-dialog-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
 }
-.add-person-actions button {
+.graph-dialog-actions button {
   min-height: 44px;
+}
+
+.atlas .add-relationship-trigger {
+  grid-column: 1 / -1;
+}
+.atlas .people-search .relationship-requests-trigger {
+  position: relative;
+  width: 44px;
+  border-radius: 10px;
+}
+.relationship-request-dot {
+  position: absolute;
+  inset: 7px 8px auto auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--brand);
+  outline: 1px solid transparent;
+}
+.relationship-feedback:not(:empty) {
+  margin-block: 12px;
+}
+.relationship-requests {
+  margin-block: 14px;
+  overflow-wrap: anywhere;
+}
+.relationship-requests h3 {
+  font-weight: 700;
+}
+.relationship-requests li {
+  border-block-start: 1px solid #d2ded6;
+  padding-block: 8px;
+}
+.relationship-requests li .graph-dialog-actions {
+  margin-top: 6px;
 }

@@ -253,3 +253,70 @@ test("a member can create and explore separate accountless people with the same 
     page.getByRole("heading", { name: "No connection yet" }),
   ).toBeVisible();
 });
+
+test("links an existing accountless person and requests approval from a member", async ({
+  page,
+}) => {
+  await page.goto(fixtureUrl.href);
+  await page.getByRole("button", { name: "Add a person" }).click();
+  const create = page.getByRole("dialog", { name: "Add a person" });
+  await create
+    .getByRole("textbox", { name: "Display name" })
+    .fill("Alex Morgan");
+  await create.getByRole("button", { name: "Add person" }).click();
+  const selection = page.getByRole("group", { name: "Selected profile" });
+  await expect(selection).toContainText("No account");
+
+  await selection.getByRole("button", { name: "Add relationship" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add relationship" });
+  await expect(dialog).toContainText("No account");
+  await dialog
+    .getByRole("textbox", { name: "How you know each other" })
+    .fill("Neighbors");
+  await dialog.getByRole("button", { name: "Add relationship" }).click();
+  await expect(dialog.getByRole("status")).toHaveText(
+    "Relationship added to the graph.",
+  );
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await selection
+    .getByRole("button", { name: "Trace path to Alex Morgan" })
+    .click();
+  await page.getByRole("button", { name: "1 degree of separation" }).click();
+  await expect(
+    page.getByRole("list", { name: "People on this path" }),
+  ).toContainText("Neighbors");
+
+  await page.getByRole("textbox", { name: "Find a person" }).fill("@alex");
+  await page.getByRole("button", { name: "Alex Morgan @alex" }).click();
+  await selection.getByRole("button", { name: "Add relationship" }).click();
+  await expect(dialog).toContainText("They’ll review your request");
+  await dialog
+    .getByRole("textbox", { name: "How you know each other" })
+    .fill("Neighbors");
+  await dialog.getByRole("button", { name: "Send request" }).click();
+  await expect(dialog.getByRole("status")).toHaveText(
+    "Relationship request sent.",
+  );
+});
+
+test("accepting a received request adds its label to the live graph", async ({
+  page,
+}) => {
+  await page.goto(fixtureUrl.href);
+  await page
+    .getByRole("button", { name: "Relationship requests, 1 received" })
+    .click();
+  const inbox = page.getByRole("dialog", { name: "Relationship requests" });
+  await inbox
+    .getByRole("button", { name: "Accept Volunteers from Sam Ortiz @sam" })
+    .click();
+  const status = inbox.getByRole("status");
+  await expect(status).toHaveText("Relationship added to the graph.");
+  await expect(status).toBeFocused();
+  await expect(inbox.getByText("No received requests.")).toBeVisible();
+  await inbox.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "View relationships" }).click();
+  await expect(
+    page.getByRole("list", { name: "Visible relationships" }),
+  ).toContainText("Volunteers");
+});

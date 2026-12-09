@@ -45,8 +45,8 @@ export function AddPersonDialog({
         </Button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="add-person-overlay" />
-        <Dialog.Content className="add-person-dialog">
+        <Dialog.Overlay className="graph-dialog-overlay" />
+        <Dialog.Content className="graph-dialog">
           <Dialog.Title>Add a person</Dialog.Title>
           <Dialog.Description>
             Add someone without an account to the shared graph.
@@ -93,7 +93,7 @@ export function AddPersonDialog({
               />
             </label>
             {error && <p role="alert">{error}</p>}
-            <div className="add-person-actions">
+            <div className="graph-dialog-actions">
               <Dialog.Close asChild>
                 <Button type="button" variant="outline" disabled={busy}>
                   Cancel
