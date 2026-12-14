@@ -1037,6 +1037,9 @@ export function NetworkMap({
       }
     }
     positionAvatars();
+    if (contextNodes && document.activeElement === keyboardMap.current) {
+      onMapFocus();
+    }
     let observedWidth = cy.width();
     let observedHeight = cy.height();
     let guideHeight = layoutGuide.current?.clientHeight;

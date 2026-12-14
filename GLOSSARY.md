@@ -6,11 +6,19 @@ Members use a shared graph to explore how they know one another. The first relea
 
 **Profile**
 
-A person’s representation in the graph. Members create their own profiles when they join. An invitation alone does not create a profile.
+A person’s representation in the graph. A person joining the community can create a profile or claim the one that already represents them. An invitation alone does not create a profile.
 
 **Accountless profile**
 
 A profile a member adds to represent a person who has no account in the community. It has a display name and can share that name with any other profile.
+
+**Unconfirmed relationship**
+
+A relationship involving an accountless profile. It is visible and counts toward paths while the profile is accountless. The person can confirm each description when they claim the profile. Descriptions they leave unconfirmed become relationship proposals between members.
+
+**Profile claim**
+
+The action a person takes to connect their account to the accountless profile that represents them. A claim can turn that profile into a member profile or merge it into the person’s existing member profile.
 
 **Handle**
 

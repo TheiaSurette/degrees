@@ -1,6 +1,10 @@
 import { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { AddPersonDialog } from "@/components/add-person-dialog";
+import {
+  ProfileClaimLink,
+  ReviewProfileClaim,
+} from "@/components/profile-claim";
 import { Explorer } from "@/components/explorer";
 import {
   AddRelationshipDialog,
@@ -36,7 +40,12 @@ function Fixture() {
   function saveLabel(person: string, label: string, typeId?: string) {
     setLinks((current) => {
       const existing = between(current, demo.viewer, person);
-      const link = existing ?? { a: demo.viewer, b: person, labels: [] };
+      const link = existing ?? {
+        a: demo.viewer,
+        b: person,
+        labels: [],
+        ...(person.startsWith("accountless-") ? { unconfirmed: true } : {}),
+      };
       const next = {
         ...link,
         labels: [...link.labels, label],
@@ -69,7 +78,10 @@ function Fixture() {
         <AddPersonDialog
           onAdd={async (name, relationship, typeId) => {
             const id = `accountless-${++created.current}`;
-            setPeople((current) => [...current, { id, name }]);
+            setPeople((current) => [
+              ...current,
+              { id, name, createdBy: demo.viewer },
+            ]);
             if (relationship) {
               saveLabel(id, relationship, typeId);
             }
@@ -93,4 +105,59 @@ function Fixture() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<Fixture />);
+function ClaimFixture() {
+  const [request, setRequest] = useState("");
+  const [done, setDone] = useState(false);
+  return (
+    <>
+      <ProfileClaimLink
+        profile={"profile-alex" as Id<"profiles">}
+        name="Alex Morgan"
+        onCreate={async ({ email }) => {
+          setRequest(email);
+          return "a".repeat(64);
+        }}
+      />
+      {done ? (
+        <p role="status">{request}</p>
+      ) : (
+        <ReviewProfileClaim
+          token={"a".repeat(64)}
+          onClose={() => setDone(true)}
+          load={async () => ({
+            name: "Alex Morgan",
+            member: null,
+            relationships: [
+              {
+                link: "link-maya" as Id<"relationships">,
+                name: "Maya Chen",
+                handle: "maya",
+                label: "Classmates",
+                typeId: "friendship",
+              },
+              {
+                link: "link-jules" as Id<"relationships">,
+                name: "Jules Rivera",
+                handle: "jules",
+                label: "Former coworkers",
+                typeId: "work",
+              },
+            ],
+          })}
+          redeem={async ({ handle, confirmed }) => {
+            setRequest(JSON.stringify({ handle, confirmed }));
+            return "profile-alex" as Id<"profiles">;
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(
+  new URLSearchParams(location.search).has("claim") ? (
+    <ClaimFixture />
+  ) : (
+    <Fixture />
+  ),
+);

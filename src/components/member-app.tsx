@@ -16,12 +16,14 @@ import {
   RelationshipRequestsDialog,
 } from "./relationship-controls";
 import { Button } from "./ui/button";
+import { ProfileClaimLink, ReviewProfileClaim } from "./profile-claim";
 const url = import.meta.env.VITE_CONVEX_URL;
 const client = url ? new ConvexReactClient(url) : null;
 function MemberGraph() {
   const graph = useQuery(api.graph.snapshot);
   const addPerson = useMutation(api.graph.addAccountlessProfile);
   const addRelationship = useMutation(api.graph.addRelationship);
+  const createClaim = useMutation(api.graph.createProfileClaim);
   const respond = useMutation(api.graph.respondToRelationshipRequest);
   const requests = useQuery(
     api.graph.relationshipRequests,
@@ -66,17 +68,31 @@ function MemberGraph() {
       )}
       renderAddRelationship={(profile, note) => {
         const person = people.get(profile.id);
+        if (!person) return null;
+        const relationship = (
+          <AddRelationshipDialog
+            key={person.id}
+            person={person}
+            note={note}
+            onAdd={(label, typeId) =>
+              addRelationship({ person: person.id, label, typeId })
+            }
+          />
+        );
+        if (
+          !person.createdBy ||
+          (person.createdBy !== graph.viewer && !graph.canModerateClaims)
+        )
+          return relationship;
         return (
-          person && (
-            <AddRelationshipDialog
-              key={person.id}
-              person={person}
-              note={note}
-              onAdd={(label, typeId) =>
-                addRelationship({ person: person.id, label, typeId })
-              }
+          <div className="profile-relationship-actions" key={person.id}>
+            {relationship}
+            <ProfileClaimLink
+              profile={person.id}
+              name={person.name}
+              onCreate={createClaim}
             />
-          )
+          </div>
         );
       }}
       peopleActions={
@@ -93,6 +109,17 @@ function MemberGraph() {
 }
 function Session() {
   const { isAuthenticated, isLoading } = useConvexAuth();
+  const loadClaim = useMutation(api.graph.previewProfileClaim);
+  const redeemClaim = useMutation(api.graph.redeemProfileClaim);
+  const [claimToken, setClaimToken] = useState(
+    () => new URLSearchParams(location.hash.slice(1)).get("claim") ?? "",
+  );
+  function closeClaim() {
+    const url = new URL(location.href);
+    url.hash = "";
+    history.replaceState(history.state, "", url);
+    setClaimToken("");
+  }
   const [email, setEmail] = useState(""),
     [otp, setOtp] = useState(""),
     [sent, setSent] = useState(false),
@@ -115,7 +142,16 @@ function Session() {
     );
     return (
       <>
-        <MemberGraph />
+        {claimToken ? (
+          <ReviewProfileClaim
+            token={claimToken}
+            onClose={closeClaim}
+            load={loadClaim}
+            redeem={redeemClaim}
+          />
+        ) : (
+          <MemberGraph />
+        )}
         {navigation ? createPortal(signOut, navigation) : signOut}
       </>
     );
@@ -123,7 +159,11 @@ function Session() {
   return (
     <main>
       <h1>Member sign-in</h1>
-      <p>You need an invitation to join this community.</p>
+      <p>
+        {claimToken
+          ? "Sign in with the email address your claim link was created for."
+          : "You need an invitation to join this community."}
+      </p>
       <p role="status">{sent ? `Code sent to ${email}.` : ""}</p>
       <form
         className="login"

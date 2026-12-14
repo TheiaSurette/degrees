@@ -21,13 +21,16 @@ export default defineSchema({
     email: v.string(),
     tokenHash: v.string(),
     inviter: v.optional(v.id("profiles")),
+    profile: v.optional(v.id("profiles")),
     expiresAt: v.number(),
     state: v.union(
       v.literal("pending"),
       v.literal("redeemed"),
       v.literal("revoked"),
     ),
-  }).index("by_token", ["tokenHash"]),
+  })
+    .index("by_token", ["tokenHash"])
+    .index("by_profile_and_state", ["profile", "state"]),
   relationships: defineTable({
     a: v.id("profiles"),
     b: v.id("profiles"),
@@ -35,7 +38,9 @@ export default defineSchema({
     labelTypes: v.optional(
       v.array(v.object({ label: v.string(), typeId: v.string() })),
     ),
-  }).index("by_pair", ["a", "b"]),
+  })
+    .index("by_pair", ["a", "b"])
+    .index("by_b", ["b"]),
   proposals: defineTable({
     sender: v.id("profiles"),
     recipient: v.id("profiles"),

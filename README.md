@@ -16,7 +16,7 @@ Use Node 22.12+ and pnpm 10.12.1. Run `pnpm install --frozen-lockfile` and `pnpm
 
 Run `pnpm dev:backend` to select your own Convex development project or `CONVEX_AGENT_MODE=anonymous pnpm dev:backend` for a local backend. Use the frontend URLs shown in `.env.example`. On the Convex deployment configure `SITE_URL` to the frontend origin, a random `BETTER_AUTH_SECRET`, and `RESEND_API_KEY` and `EMAIL_FROM` for a verified sender. Keep all secrets on the backend.
 
-The **Member sign-in** link opens the Better Auth email-code flow. The authenticated graph query requires a profile bound to the verified identity. An account without a profile sees an invitation-required screen. The scaffold includes schema for invitations, proposals, and accepted relationships. First-member bootstrap, invite redemption, and proposal/approval screens and mutations are follow-up work. See [product decisions](docs/product-decisions.md).
+The **Member sign-in** link opens the Better Auth email-code flow. The authenticated graph query requires a profile bound to the verified identity. An account without a profile sees an invitation-required screen. An existing member can create a claim link from the card of an accountless profile they added. Share the link privately with the invited person so they can sign in with that address and review the profile’s relationships. Set `DEGREES_MODERATOR_EMAILS` on Convex to a comma-separated list of verified member emails to let designated moderators issue claim links when the creator is unavailable. First-member bootstrap and general membership invitations are separate from profile claims. See [product decisions](docs/product-decisions.md).
 
 ## Configure relationship types
 

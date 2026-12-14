@@ -2,7 +2,7 @@
 /// <reference types="vite/client" />
 import { register } from "@convex-dev/better-auth/test";
 import { convexTest } from "convex-test";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
 
@@ -17,6 +17,7 @@ function setup() {
 async function signIn(
   { t, betterAuth }: ReturnType<typeof setup>,
   handle = "sam",
+  emailVerified = true,
 ) {
   const now = Date.now();
   const { _id: authUserId } = await t.mutation(betterAuth.adapter.create, {
@@ -25,7 +26,7 @@ async function signIn(
       data: {
         name: "Sam Ortiz",
         email: `${handle}@example.test`,
-        emailVerified: true,
+        emailVerified,
         createdAt: now,
         updatedAt: now,
       },
@@ -47,6 +48,14 @@ async function signIn(
     authUserId,
     caller: t.withIdentity({ subject: authUserId, sessionId }),
   };
+}
+
+async function join(fixture: ReturnType<typeof setup>, handle: string) {
+  const { authUserId, caller } = await signIn(fixture, handle);
+  const id = await fixture.t.run(({ db }) =>
+    db.insert("profiles", { authUserId, name: handle, handle }),
+  );
+  return { caller, id };
 }
 
 describe("graph snapshot access", () => {
@@ -174,11 +183,12 @@ describe("accountless profiles", () => {
     const graph = await caller.query(api.graph.snapshot);
     expect(graph?.people).toEqual([
       { id: viewer, name: "Taylor Morgan", handle: "taylor" },
-      { id: neighbor, name: "Taylor Morgan" },
-      { id: classmate, name: "Taylor Morgan" },
-      { id: isolated, name: "Taylor Morgan" },
+      { id: neighbor, name: "Taylor Morgan", createdBy: viewer },
+      { id: classmate, name: "Taylor Morgan", createdBy: viewer },
+      { id: isolated, name: "Taylor Morgan", createdBy: viewer },
     ]);
     expect(graph?.viewer).toBe(viewer);
+    expect(graph?.links.every((link) => link.unconfirmed)).toBe(true);
     expect(
       graph?.links.map(({ a, b, labels, labelTypes }) => ({
         endpoints: [a, b].sort(),
@@ -219,14 +229,6 @@ describe("accountless profiles", () => {
 });
 
 describe("adding relationships to existing people", () => {
-  async function join(fixture: ReturnType<typeof setup>, handle: string) {
-    const { authUserId, caller } = await signIn(fixture, handle);
-    const id = await fixture.t.run(({ db }) =>
-      db.insert("profiles", { authUserId, name: handle, handle }),
-    );
-    return { caller, id };
-  }
-
   it("adds a label to a legacy reversed edge with an accountless profile", async () => {
     const fixture = setup();
     const sam = await join(fixture, "sam");
@@ -267,11 +269,13 @@ describe("adding relationships to existing people", () => {
       b,
       labels: ["Neighbors", "Former classmates"],
       labelTypes: [{ label: "Former classmates", typeId: "friendship" }],
+      unconfirmed: true,
     });
     expect(graph?.links).toContainEqual({
       a: [sam.id, other].sort()[0],
       b: [sam.id, other].sort()[1],
       labels: ["Bandmates"],
+      unconfirmed: true,
     });
   });
 
@@ -407,4 +411,228 @@ describe("adding relationships to existing people", () => {
       sent: [],
     });
   });
+});
+
+describe("profile claims", () => {
+  it("keeps the accountless node, confirms only selected links, and sends the rest to requests", async () => {
+    const fixture = setup();
+    const creator = await signIn(fixture, "maya");
+    const colleague = await signIn(fixture, "jules");
+    const claimant = await signIn(fixture, "alex");
+    const impostor = await signIn(fixture, "same-name");
+    const [maya, jules] = await fixture.t.run(async ({ db }) => [
+      await db.insert("profiles", {
+        authUserId: creator.authUserId,
+        name: "Maya Chen",
+        handle: "maya",
+      }),
+      await db.insert("profiles", {
+        authUserId: colleague.authUserId,
+        name: "Jules Rivera",
+        handle: "jules",
+      }),
+    ]);
+    const alex = await creator.caller.mutation(
+      api.graph.addAccountlessProfile,
+      {
+        name: "Alex Morgan",
+        relationship: "Classmates",
+        typeId: "friendship",
+      },
+    );
+    await expect(
+      colleague.caller.mutation(api.graph.addRelationship, {
+        person: alex,
+        label: "Former coworkers",
+        typeId: "work",
+      }),
+    ).resolves.toBe("added");
+    const before = await creator.caller.query(api.graph.snapshot);
+    expect(before?.people.find(({ id }) => id === alex)?.createdBy).toBe(maya);
+    expect(before?.links).toHaveLength(2);
+    expect(before?.links.every((link) => link.unconfirmed)).toBe(true);
+    await expect(
+      colleague.caller.mutation(api.graph.createProfileClaim, {
+        profile: alex,
+        email: "alex@example.test",
+      }),
+    ).rejects.toThrow("Only the member who added");
+
+    const old = await creator.caller.mutation(api.graph.createProfileClaim, {
+      profile: alex,
+      email: "alex@example.test",
+    });
+    const token = await creator.caller.mutation(api.graph.createProfileClaim, {
+      profile: alex,
+      email: " Alex@example.test ",
+    });
+    await expect(
+      claimant.caller.mutation(api.graph.previewProfileClaim, { token: old }),
+    ).rejects.toThrow("claim link is unavailable");
+    await expect(
+      impostor.caller.mutation(api.graph.previewProfileClaim, { token }),
+    ).rejects.toThrow("claim link is unavailable");
+    await expect(
+      impostor.caller.mutation(api.graph.redeemProfileClaim, {
+        token,
+        handle: "impostor",
+        confirmed: [],
+      }),
+    ).rejects.toThrow("claim link is unavailable");
+
+    const preview = await claimant.caller.mutation(
+      api.graph.previewProfileClaim,
+      { token },
+    );
+    expect(preview).toMatchObject({ name: "Alex Morgan", member: null });
+    expect(preview.relationships.map(({ label }) => label)).toEqual(
+      expect.arrayContaining(["Classmates", "Former coworkers"]),
+    );
+    await expect(
+      claimant.caller.mutation(api.graph.redeemProfileClaim, {
+        token,
+        handle: "jules",
+        confirmed: [],
+      }),
+    ).rejects.toThrow("handle is taken");
+    const classmates = preview.relationships.find(
+      ({ label }) => label === "Classmates",
+    )!;
+    await expect(
+      claimant.caller.mutation(api.graph.redeemProfileClaim, {
+        token,
+        handle: "alex",
+        confirmed: [{ link: classmates.link, label: classmates.label }],
+      }),
+    ).resolves.toBe(alex);
+
+    const after = await claimant.caller.query(api.graph.snapshot);
+    expect(after?.viewer).toBe(alex);
+    expect(after?.people.find(({ id }) => id === alex)).toEqual({
+      id: alex,
+      name: "Alex Morgan",
+      handle: "alex",
+    });
+    expect(after?.links).toEqual([
+      {
+        a: [alex, maya].sort()[0],
+        b: [alex, maya].sort()[1],
+        labels: ["Classmates"],
+        labelTypes: [{ label: "Classmates", typeId: "friendship" }],
+      },
+    ]);
+    const requests = await claimant.caller.query(
+      api.graph.relationshipRequests,
+    );
+    expect(requests.received).toMatchObject([
+      { person: jules, label: "Former coworkers", typeId: "work" },
+    ]);
+    expect(
+      (await colleague.caller.query(api.graph.relationshipRequests)).sent,
+    ).toMatchObject([{ person: alex }]);
+    await expect(
+      claimant.caller.mutation(api.graph.redeemProfileClaim, {
+        token,
+        handle: "alex",
+        confirmed: [],
+      }),
+    ).rejects.toThrow("claim link is unavailable");
+  });
+
+  it("merges into the existing member, preserves confirmed descriptions, and removes self-links", async () => {
+    const fixture = setup();
+    const creator = await signIn(fixture, "maya");
+    const claimant = await signIn(fixture, "alex");
+    const [maya, alex] = await fixture.t.run(async ({ db }) => [
+      await db.insert("profiles", {
+        authUserId: creator.authUserId,
+        name: "Maya Chen",
+        handle: "maya",
+      }),
+      await db.insert("profiles", {
+        authUserId: claimant.authUserId,
+        name: "Alex A.",
+        handle: "alex",
+      }),
+    ]);
+    const placeholder = await creator.caller.mutation(
+      api.graph.addAccountlessProfile,
+      {
+        name: "Alex Morgan",
+        relationship: "Classmates",
+      },
+    );
+    await claimant.caller.mutation(api.graph.addRelationship, {
+      person: placeholder,
+      label: "An old placeholder",
+    });
+    await fixture.t.run(({ db }) => {
+      const [a, b] = [alex, maya].sort();
+      return db.insert("relationships", {
+        a,
+        b,
+        labels: ["classmates", "Neighbors"],
+      });
+    });
+    const token = await creator.caller.mutation(api.graph.createProfileClaim, {
+      profile: placeholder,
+      email: "alex@example.test",
+    });
+    expect(
+      await claimant.caller.mutation(api.graph.previewProfileClaim, { token }),
+    ).toMatchObject({
+      member: "Alex A.",
+      relationships: [{ label: "Classmates" }],
+    });
+    expect(
+      await claimant.caller.mutation(api.graph.redeemProfileClaim, {
+        token,
+        confirmed: [],
+      }),
+    ).toBe(alex);
+    const graph = await claimant.caller.query(api.graph.snapshot);
+    expect(graph?.people.map(({ id }) => id)).not.toContain(placeholder);
+    expect(graph?.links).toMatchObject([
+      { labels: ["classmates", "Neighbors"] },
+    ]);
+    expect(
+      (await claimant.caller.query(api.graph.relationshipRequests)).received,
+    ).toEqual([]);
+  });
+});
+
+it("allows a verified moderator to issue a claim link and rejects an unverified recipient", async () => {
+  const fixture = setup();
+  const creator = await join(fixture, "maya");
+  const moderator = await join(fixture, "moderator");
+  const unverified = await signIn(fixture, "alex", false);
+  const profile = await creator.caller.mutation(
+    api.graph.addAccountlessProfile,
+    {
+      name: "Alex Morgan",
+    },
+  );
+  vi.stubEnv("DEGREES_MODERATOR_EMAILS", " moderator@example.test ");
+  try {
+    expect(await moderator.caller.query(api.graph.snapshot)).toMatchObject({
+      canModerateClaims: true,
+    });
+    const token = await moderator.caller.mutation(
+      api.graph.createProfileClaim,
+      {
+        profile,
+        email: "alex@example.test",
+      },
+    );
+    await expect(
+      unverified.caller.mutation(api.graph.previewProfileClaim, { token }),
+    ).rejects.toThrow("claim link is unavailable");
+    await fixture.t.run(async ({ db }) => {
+      const invite = await db.query("invitations").first();
+      expect(invite?.tokenHash).not.toBe(token);
+      expect(invite?.profile).toBe(profile);
+    });
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

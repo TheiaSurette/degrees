@@ -70,8 +70,9 @@ export function AddRelationshipDialog({
               </>
             )}
             .
-            {needsApproval &&
-              " They’ll review your request before it appears on the map."}
+            {needsApproval
+              ? " They’ll review your request before it appears on the map."
+              : " This relationship will appear on the map as unconfirmed."}
           </Dialog.Description>
           {result ? (
             <>

@@ -215,6 +215,7 @@ test("a member can create and explore separate accountless people with the same 
   }
   await expect(map).toHaveAccessibleName(/9 people.*Dashed nodes/);
   await expect(selection).toContainText("No account · 2 of 2");
+  await expect(selection).toContainText("Added by Maya Chen");
 
   const search = page.getByRole("textbox", { name: "Find a person" });
   await search.fill("@alex");
@@ -241,6 +242,9 @@ test("a member can create and explore separate accountless people with the same 
   await expect(
     page.getByRole("list", { name: "People on this path" }),
   ).toContainText("Choir friends");
+  await expect(
+    page.getByRole("list", { name: "People on this path" }),
+  ).toContainText("Unconfirmed");
 
   await search.fill("Alex Morgan");
   await page
@@ -368,4 +372,40 @@ test("shows configured link types and keeps mixed descriptions on one hop", asyn
       .getByRole("list", { name: "Visible relationships" })
       .getByRole("listitem"),
   ).toHaveCount(1);
+});
+
+test("the claim flow creates an email-bound link and sends only selected descriptions", async ({
+  page,
+}) => {
+  const url = new URL(fixtureUrl);
+  url.searchParams.set("claim", "");
+  await page.goto(url.href);
+  await page.getByRole("button", { name: "Create claim link" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "Claim link for Alex Morgan",
+  });
+  await dialog
+    .getByRole("textbox", { name: "Their email address" })
+    .fill("alex@example.test");
+  await dialog.getByRole("button", { name: "Create claim link" }).click();
+  const link = dialog.getByRole("textbox", { name: "Claim link" });
+  await expect(link).toBeFocused();
+  await expect(link).toHaveValue(new RegExp("/\\?members#claim=a{64}$"));
+  await dialog.getByRole("button", { name: "Done" }).click();
+
+  await page.getByRole("button", { name: "Review profile" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Claim Alex Morgan" }),
+  ).toBeFocused();
+  await page.getByRole("textbox", { name: "Your handle" }).fill("alex");
+  await page.getByRole("checkbox", { name: /Maya Chen.*Classmates/ }).check();
+  await expect(
+    page.getByRole("checkbox", { name: /Jules Rivera/ }),
+  ).not.toBeChecked();
+  await page
+    .getByRole("button", { name: "Claim profile", exact: true })
+    .click();
+  await expect(page.getByRole("status")).toHaveText(
+    '{"handle":"alex","confirmed":[{"link":"link-maya","label":"Classmates"}]}',
+  );
 });

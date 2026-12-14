@@ -211,12 +211,29 @@ test("a hidden graph name is revealed by keyboard, hover, and tap", async ({
   page,
   isMobile,
 }) => {
-  await page.goto("/");
+  let releaseFont!: () => void;
+  const loadFont = new Promise<void>((resolve) => {
+    releaseFont = resolve;
+  });
+  await page.route(
+    "**/assets/dm-sans-latin-wght-normal-*.woff2",
+    async (route) => {
+      await loadFont;
+      await route.continue();
+    },
+  );
+  await page.goto("/", { waitUntil: "domcontentloaded" });
   const explorer = page.getByRole("group", { name: "Explore graph nodes" });
   const callout = page.locator(".map-name-callout");
   const leader = page.locator(".map-callout-leader");
   const focusedName = explorer.getByRole("status");
-  await explorer.focus();
+  try {
+    await explorer.focus();
+    await expect(explorer).toBeFocused();
+    await expect(explorer.locator("canvas")).toHaveCount(0);
+  } finally {
+    releaseFont();
+  }
   await expect(focusedName).toHaveText("Maya Chen");
   await expect(callout).toBeHidden();
 

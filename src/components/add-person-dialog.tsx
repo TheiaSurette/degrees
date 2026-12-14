@@ -105,11 +105,17 @@ export function AddPersonDialog({
               />
             </label>
             {!!relationship.trim() && (
-              <RelationshipTypeSelect
-                value={typeId}
-                onChange={setTypeId}
-                disabled={busy}
-              />
+              <>
+                <RelationshipTypeSelect
+                  value={typeId}
+                  onChange={setTypeId}
+                  disabled={busy}
+                />
+                <small>
+                  This relationship is unconfirmed until the person claims their
+                  profile and confirms it.
+                </small>
+              </>
             )}
             {error && <p role="alert">{error}</p>}
             <div className="graph-dialog-actions">

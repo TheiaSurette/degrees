@@ -3,6 +3,7 @@ export type Person = {
   name: string;
   handle?: string;
   avatarUrl?: string;
+  createdBy?: string;
 };
 export const profileNameLimit = 80;
 export const relationshipLabelLimit = 120;
@@ -11,6 +12,7 @@ export type Link = {
   b: string;
   labels: string[];
   labelTypes?: { label: string; typeId: string }[];
+  unconfirmed?: boolean;
 };
 export type Graph = { people: Person[]; links: Link[]; viewer: string };
 export function neighborhood(origin: string, links: Link[]) {
