@@ -369,6 +369,12 @@ export function Explorer({
                   >
                     {profileNote(selectedProfile)}
                   </small>
+                  {selectedProfile.createdBy &&
+                    person(selectedProfile.createdBy) && (
+                      <small>
+                        Added by {person(selectedProfile.createdBy).name}
+                      </small>
+                    )}
                 </p>
               </div>
               <div className="profile-commands">

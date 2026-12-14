@@ -80,7 +80,7 @@ export function RelationshipTypeName({ typeId }: { typeId?: string }) {
 export function RelationshipLabel({ link }: { link: Link }) {
   return (
     <span className="relationship-label">
-      {link.labelTypes?.length ? (
+      {link.unconfirmed || link.labelTypes?.length ? (
         <span className="relationship-descriptions">
           {relationshipDescriptions(link).map(({ label, type }, index) => (
             <span key={index}>
@@ -88,6 +88,9 @@ export function RelationshipLabel({ link }: { link: Link }) {
               <RelationshipTypeName typeId={type.id} />
             </span>
           ))}
+          {link.unconfirmed && (
+            <small className="accountless-note">Unconfirmed</small>
+          )}
         </span>
       ) : (
         link.labels.join(", ")
