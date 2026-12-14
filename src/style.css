@@ -401,6 +401,18 @@ p {
   stroke: #315f5a;
   stroke-width: 1.5;
 }
+.map-context-name {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 16px;
+  padding-inline: 4px;
+  border-radius: 3px;
+  background: #f4f8f6;
+  color: #34574b;
+  font: 600 11px/16px "DM Sans Variable", sans-serif;
+  white-space: nowrap;
+}
 .map-name-callout {
   position: absolute;
   top: 0;
